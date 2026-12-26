@@ -1217,14 +1217,14 @@ async function finishOnboard(){
     const pin=($('obOwnerPin')||{}).value||'';
     if(!phone||!pin){ toast('Numéro et code requis',true); if(btn) btn.disabled=false; return; }
     const data = await api.post('/api/signup',{
-      name: obName,
+      shop: obName,
       city: obCity,
       phone: obPhone.replace(/\s/g,''),
       color: OBCOL[obCol][0],
       soft_color: OBCOL[obCol][1],
       pdvs: obPdvs,
       owner_phone: phone.replace(/\s/g,''),
-      owner_pin: pin,
+      pin: pin,
       owner_name: obName+' Propriétaire',
     });
     TOKEN = data.token;
