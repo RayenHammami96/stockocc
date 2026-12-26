@@ -873,7 +873,7 @@ async function openDevice(id){
     const lastEv = type => [...ev].reverse().find(e => e.type === type);
     let h = `<div class="dhead">
       <h1>${esc(dev.brand)} ${esc(dev.model)} ${esc(dev.capacity||'')}</h1>
-      <p class="sub" style="margin:0 0 8px">${esc(dev.color||'—')} · ${dev.is_new?'Neuf':'Grade '+esc(dev.grade||'?')} · Batterie ${dev.battery!=null?dev.battery+' %':'?'}</p>
+      <p class="sub" style="margin:0 0 8px">${esc(dev.color||'—')} · ${dev.is_new?'Neuf':'Occasion'} · Batterie ${dev.battery!=null?dev.battery+' %':'?'}</p>
       <span class="pill ${stObj.c}">${stObj.l}</span>${dev.pdv_name?` <span class="pill p-vendu">${esc(dev.pdv_name)}</span>`:''}
     </div>`;
 
@@ -999,7 +999,6 @@ async function doTransfer(pid){
 
 SHEETS.edit = () => { const d = curDev.device; return `<h3>Modifier la fiche</h3>
   <div class="field"><label>Prix de vente (DT)</label><input id="edPrice" inputmode="decimal" value="${esc(d.sale_price ?? '')}"></div>
-  <div class="field"><label>Grade</label><div class="seg" id="edGrade">${['A','B','C'].map(g => `<button class="${d.grade===g?'on':''}" onclick="edGradeSel='${g}';[...$('edGrade').children].forEach(b=>b.classList.toggle('on',b.textContent==='${g}'))">${g}</button>`).join('')}</div></div>
   <div class="field"><label>Batterie (%)</label><input id="edBatt" inputmode="numeric" value="${esc(d.battery ?? '')}"></div>
   <div class="field"><label>Frais de réparation (DT)</label><input id="edRep" inputmode="decimal" value="${esc(d.repair_cost ?? 0)}"></div>
   <div class="field"><label>Note</label><textarea id="edNotes">${esc(d.notes||'')}</textarea></div>
@@ -1050,8 +1049,8 @@ async function doSavClose(){
 /* ========================================================
    ENTRÉE DE STOCK
    ======================================================== */
-const ACQ0 = () => ({ imei:'', brand:'', model:'', color:'', storage:'128 Go', grade:'A', batt:'', is_new:false,
-  src:'reprise', checks:{ecran:0,tactile:0,faceid:0,cam:0,charge:0,son:0}, icloud:'ok', sig:false,
+const ACQ0 = () => ({ imei:'', brand:'', model:'', color:'', storage:'128 Go', series:'', other_model:false, batt:'', is_new:false,
+  src:'reprise', checks:{ecran:1,tactile:1,faceid:1,cam:1,charge:1,son:1}, icloud:'ok', sig:false,
   seller_name:'', seller_phone:'', id_type:'cin', id_number:'', supplier_name:'', invoice_ref:'',
   buy_price:'', sell_price:'', warranty_months:3, pdv_id:'', direct:true });
 let acqData = ACQ0();
@@ -1060,6 +1059,57 @@ function startAcq(){
   closeSheet(); acqStep = 1; acqData = ACQ0(); acqData.pdv_id = pdvId;
   go('acq');
 }
+
+/* Catalogue : marque -> séries -> modèles (tout se choisit au doigt) */
+const CATALOG = {
+  'Apple': {
+    'Série 18': ['iPhone 18','iPhone 18 Pro','iPhone 18 Pro Max'],
+    'Série 17': ['iPhone 17','iPhone Air','iPhone 17 Pro','iPhone 17 Pro Max'],
+    'Série 16': ['iPhone 16e','iPhone 16','iPhone 16 Plus','iPhone 16 Pro','iPhone 16 Pro Max'],
+    'Série 15': ['iPhone 15','iPhone 15 Plus','iPhone 15 Pro','iPhone 15 Pro Max'],
+    'Série 14': ['iPhone 14','iPhone 14 Plus','iPhone 14 Pro','iPhone 14 Pro Max'],
+    'Série 13': ['iPhone 13 mini','iPhone 13','iPhone 13 Pro','iPhone 13 Pro Max'],
+    'Série 12': ['iPhone 12 mini','iPhone 12','iPhone 12 Pro','iPhone 12 Pro Max'],
+    'Série 11': ['iPhone 11','iPhone 11 Pro','iPhone 11 Pro Max'],
+    'SE / XR / X': ['iPhone SE (2022)','iPhone XR','iPhone XS','iPhone XS Max','iPhone X'],
+  },
+  'Samsung': {
+    'Galaxy S26': ['S26','S26+','S26 Ultra'],
+    'Galaxy S25': ['S25','S25+','S25 Ultra','S25 FE','S25 Edge'],
+    'Galaxy S24': ['S24','S24+','S24 Ultra','S24 FE'],
+    'Galaxy S23': ['S23','S23+','S23 Ultra','S23 FE'],
+    'Galaxy S22': ['S22','S22+','S22 Ultra'],
+    'Galaxy S21': ['S21','S21+','S21 Ultra','S21 FE'],
+    'Galaxy A': ['A16','A26','A36','A56','A15','A25','A35','A55','A14','A34','A54'],
+    'Z Fold / Flip': ['Z Flip 7','Z Fold 7','Z Flip 6','Z Fold 6','Z Flip 5','Z Fold 5'],
+  },
+  'Xiaomi': {
+    'Xiaomi': ['Xiaomi 15','Xiaomi 15 Ultra','Xiaomi 14','Xiaomi 14T','Xiaomi 14T Pro','Xiaomi 13','Xiaomi 13T'],
+    'Redmi Note': ['Redmi Note 14','Redmi Note 14 Pro','Redmi Note 14 Pro+','Redmi Note 13','Redmi Note 13 Pro','Redmi Note 13 Pro+','Redmi Note 12','Redmi Note 12 Pro'],
+    'Redmi': ['Redmi 14C','Redmi 13C','Redmi 13','Redmi 12','Redmi A3'],
+    'Poco': ['Poco F7','Poco F6','Poco F6 Pro','Poco X7','Poco X7 Pro','Poco X6','Poco X6 Pro','Poco M6'],
+  },
+  'Oppo': {
+    'Find X': ['Find X8','Find X8 Pro','Find X7','Find X7 Ultra','Find X6 Pro'],
+    'Reno': ['Reno 13','Reno 13 Pro','Reno 12','Reno 12 Pro','Reno 11','Reno 11 Pro','Reno 10'],
+    'A': ['A5','A3','A79','A78','A58','A38','A18'],
+  },
+  'Huawei': {
+    'Pura / Mate': ['Pura 70','Pura 70 Pro','Mate 60 Pro','P60 Pro'],
+    'Nova / Y': ['Nova 12','Nova 11','Y9a','Y7a'],
+  },
+  'Realme': { 'Realme': ['GT 7','GT 6','13 Pro','12 Pro','11 Pro','C67','C55'] },
+  'Honor':  { 'Honor': ['Magic 7 Pro','Magic 6 Pro','400','200','90','X9b'] },
+  'Infinix': { 'Infinix': ['Zero 40','Note 40','Hot 50','Smart 9'] },
+  'Tecno':  { 'Tecno': ['Camon 30','Spark 30','Spark 20','Pova 6'] },
+};
+const BRANDS = Object.keys(CATALOG).concat(['Autre']);
+const COLOR_LIST = [['Noir','#1b1b1d'],['Blanc','#f4f4f2'],['Argent','#c8cacd'],['Gris','#7d7f84'],['Bleu','#3b6ea8'],['Vert','#4f7a5a'],
+  ['Rose','#e7b4c1'],['Violet','#7c63a8'],['Rouge','#b3262d'],['Or','#d3b270'],['Titane naturel','#a89f91'],['Titane désert','#bfa27f']];
+const STORAGES = ['128 Go','256 Go','512 Go','1 To'];
+const BATTS = [100,95,90,85,80,75,70];
+const chipBtn = (on, label, js) => `<button class="f ${on?'on':''}" onclick="${js}">${esc(label)}</button>`;
+
 const CHECKS = [["ecran","Écran sans rayure"],["tactile","Tactile OK"],["faceid","Face ID / capteur"],["cam","Caméras"],["charge","Charge OK"],["son","Son OK"]];
 const allChecks = () => CHECKS.every(c => acqData.checks[c[0]]);
 
@@ -1073,34 +1123,33 @@ function renderAcq(){
   [1,2,3].forEach(i => $('ast'+i).classList.toggle('on', i <= acqStep));
   let h = '';
   if(acqStep === 1){
-    h = `<div class="pad"><h1>Quel appareil ?</h1><p class="sub">Étape 1 sur 3 — identification</p></div>
+    const d = acqData, series = CATALOG[d.brand] ? Object.keys(CATALOG[d.brand]) : [];
+    const models = (CATALOG[d.brand] && CATALOG[d.brand][d.series]) || [];
+    h = `<div class="pad"><h1>Quel appareil ?</h1><p class="sub">Étape 1 sur 3 — touche pour choisir</p></div>
     <div class="field"><label>IMEI (*#06# sur l'appareil)</label>
       <div style="display:flex;gap:8px">
-        <input class="mono" id="acqImei" value="${esc(acqData.imei)}" placeholder="15 chiffres" inputmode="numeric" autocomplete="off" oninput="acqImeiInput(this)">
+        <input class="mono" id="acqImei" value="${esc(d.imei)}" placeholder="15 chiffres" inputmode="numeric" autocomplete="off" oninput="acqImeiInput(this)">
         <button class="scan" style="background:var(--ink)" onclick="openSheet('scan','acq')" aria-label="Scanner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10"/></svg></button>
-      </div><p class="hint" id="imeiHint">${acqData.imei.length === 15 ? 'IMEI complet ✓' : acqData.imei.length+'/15 chiffres'}</p></div>
-    <div class="field"><label>Marque</label><input id="acqBrand" list="brandList" value="${esc(acqData.brand)}" placeholder="Apple, Samsung…" oninput="acqData.brand=this.value">
-      <datalist id="brandList">${['Apple','Samsung','Xiaomi','Huawei','Oppo','Realme','Honor','Google','Infinix','Tecno'].map(b=>`<option value="${b}">`).join('')}</datalist></div>
-    <div class="field"><label>Modèle</label><input id="acqModel" value="${esc(acqData.model)}" placeholder="iPhone 13 Pro, S22…" oninput="acqData.model=this.value"></div>
-    <div class="field"><label>Couleur</label><input id="acqColor" value="${esc(acqData.color)}" placeholder="Bleu alpin" oninput="acqData.color=this.value"></div>
-    <div class="field"><label>Stockage</label>
-      <select id="acqStorage" onchange="acqData.storage=this.value">
-        ${['32 Go','64 Go','128 Go','256 Go','512 Go','1 To'].map(s => `<option ${acqData.storage===s?'selected':''}>${s}</option>`).join('')}
-      </select></div>
+      </div><p class="hint" id="imeiHint">${d.imei.length === 15 ? 'IMEI complet ✓' : d.imei.length+'/15 chiffres'}</p></div>
+    <div class="field"><label>Marque</label><div class="filters" style="padding:0;flex-wrap:wrap">${BRANDS.map(b => chipBtn(d.brand===b, b, `acqPickBrand('${b}')`)).join('')}</div></div>
+    ${d.brand === 'Autre' ? `<div class="field"><label>Marque</label><input id="acqBrandOther" value="" placeholder="Nom de la marque" oninput="acqData.brand_other=this.value"></div>` : ''}
+    ${series.length ? `<div class="field"><label>Série</label><div class="filters" style="padding:0;flex-wrap:wrap">${series.map(x => chipBtn(d.series===x, x, `pickSeries(${JSON.stringify(x).replace(/"/g,'&quot;')})`)).join('')}</div></div>` : ''}
+    ${models.length ? `<div class="field"><label>Modèle</label><div class="filters" style="padding:0;flex-wrap:wrap">${models.map(x => chipBtn(d.model===x && !d.other_model, x, `pickModel(${JSON.stringify(x).replace(/"/g,'&quot;')})`)).join('')}${chipBtn(d.other_model, 'Autre modèle', 'pickModel(null)')}</div></div>` : ''}
+    ${(d.other_model || d.brand === 'Autre') ? `<div class="field"><label>Modèle</label><input id="acqModel" value="${esc(d.model)}" placeholder="Nom du modèle" oninput="acqData.model=this.value"></div>` : ''}
+    <div class="field"><label>Couleur</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${COLOR_LIST.map(([n,c]) => `<button class="f ${d.color===n?'on':''}" style="display:flex;align-items:center;gap:8px;justify-content:flex-start" onclick="acqData.color='${n}';renderAcq()"><i style="width:16px;height:16px;border-radius:50%;background:${c};border:1px solid #0003;flex-shrink:0"></i>${n}</button>`).join('')}</div></div>
+    <div class="field"><label>Stockage</label><div class="seg">${STORAGES.map(x => `<button class="${d.storage===x?'on':''}" onclick="acqData.storage='${x}';renderAcq()">${x}</button>`).join('')}</div></div>
     <div class="field"><label>État</label>
       <div class="seg">
-        <button class="${!acqData.is_new?'on':''}" onclick="acqData.is_new=false;renderAcq()">Occasion</button>
-        <button class="${acqData.is_new?'on':''}" onclick="acqData.is_new=true;renderAcq()">Neuf</button>
+        <button class="${!d.is_new?'on':''}" onclick="acqData.is_new=false;renderAcq()">Occasion</button>
+        <button class="${d.is_new?'on':''}" onclick="acqData.is_new=true;renderAcq()">Neuf</button>
       </div></div>
     <div class="btn-row"><button class="btn btn-s" onclick="go('stock')">Annuler</button><button class="btn btn-p" onclick="acqNext1()">Continuer</button></div>`;
   }
   if(acqStep === 2){
-    h = `<div class="pad"><h1>État et tests</h1><p class="sub">Étape 2 sur 3 — coche ce qui fonctionne</p></div>
-    ${acqData.is_new ? '' : `<div class="field"><label>Santé de la batterie (%)</label><input id="acqBatt" value="${esc(acqData.batt)}" inputmode="numeric" placeholder="89" oninput="acqData.batt=this.value"></div>
-    <div class="field"><label>Grade</label>
-      <div class="seg">${['A','B','C'].map(g => `<button class="${acqData.grade===g?'on':''}" onclick="acqData.grade='${g}';renderAcq()">${g}</button>`).join('')}</div></div>
-    <div class="pad"><h2>Contrôle</h2></div>
-    <div class="list">${CHECKS.map(c => `<div class="check ${acqData.checks[c[0]]?'ok':''}" onclick="acqData.checks['${c[0]}']=acqData.checks['${c[0]}']?0:1;renderAcq()"><div class="box"></div>${c[1]}</div>`).join('')}</div>`}
+    h = `<div class="pad"><h1>État et tests</h1><p class="sub">Étape 2 sur 3</p></div>
+    <div class="field"><label>Santé de la batterie</label><div class="filters" style="padding:0;flex-wrap:wrap">${BATTS.map(x => chipBtn(String(acqData.batt)===String(x), x+' %', `acqData.batt=String(acqData.batt)==='${x}'?'':'${x}';renderAcq()`)).join('')}</div></div>
+    <div class="alert warn" style="margin:0 14px 10px">${ICON_CLOCK}<div><b>Tout est coché</b>Décoche uniquement ce qui ne fonctionne pas ou n'a pas été testé.</div></div>
+    <div class="list">${CHECKS.map(c => `<div class="check ${acqData.checks[c[0]]?'ok':''}" onclick="acqData.checks['${c[0]}']=acqData.checks['${c[0]}']?0:1;renderAcq()"><div class="box"></div>${c[1]}${acqData.checks[c[0]]?'':'<small>non testé</small>'}</div>`).join('')}</div>
     <div class="pad"><h2>iCloud / verrouillage</h2></div>
     <div class="field"><label>Statut iCloud</label>
       <div class="seg">
@@ -1134,7 +1183,8 @@ function renderAcq(){
       <div class="field"><label>N° de facture</label><input id="acqInv" value="${esc(acqData.invoice_ref)}" placeholder="FA-2026-0418" oninput="acqData.invoice_ref=this.value"></div>`;
     }
     h += `<div class="field" style="margin-top:14px"><label>Prix d'achat (DT)</label><input id="acqBuyP" inputmode="decimal" value="${esc(acqData.buy_price)}" placeholder="1750" oninput="acqData.buy_price=this.value"></div>
-    <div class="field"><label>Prix de vente conseillé (DT)</label><input id="acqSellP" inputmode="decimal" value="${esc(acqData.sell_price)}" placeholder="2290" oninput="acqData.sell_price=this.value"></div>
+    <div class="field"><label>Prix de vente conseillé (DT)</label><input id="acqSellP" inputmode="decimal" value="${esc(acqData.sell_price)}" placeholder="2290" oninput="acqData.sell_price=this.value">
+      <div class="filters" style="padding:6px 0 0;flex-wrap:wrap">${[10,15,20,25].map(m => `<button class="f" onclick="sellMargin(${m})">+${m} %</button>`).join('')}</div><p class="hint">Touche une marge pour calculer le prix depuis l'achat.</p></div>
     <div class="field"><label>Garantie à la revente</label>
       <div class="seg">${[3,6,12].map(m => `<button class="${acqData.warranty_months===m?'on':''}" onclick="acqData.warranty_months=${m};renderAcq()">${m} mois</button>`).join('')}</div></div>
     ${multi ? `<div class="field"><label>Point de vente</label><select id="acqPdv" onchange="acqData.pdv_id=this.value">${ME.pdvs.map(p => `<option value="${p.id}" ${String(acqData.pdv_id)===String(p.id)?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>` : ''}`;
@@ -1148,12 +1198,23 @@ function renderAcq(){
   $('acqBody').innerHTML = h;
 }
 
+function acqPickBrand(b){ const d = acqData; if(d.brand !== b){ d.brand = b; d.series = ''; d.model = ''; d.other_model = false; } 
+  const ser = CATALOG[b] ? Object.keys(CATALOG[b]) : []; if(ser.length === 1) d.series = ser[0]; renderAcq(); }
+function pickSeries(x){ acqData.series = x; acqData.model = ''; acqData.other_model = false; renderAcq(); }
+function pickModel(m){ if(m === null){ acqData.other_model = true; acqData.model = ''; } else { acqData.other_model = false; acqData.model = m; } renderAcq(); }
 function acqNext1(){
   acqData.imei = digits(acqData.imei);
   if(acqData.imei.length !== 15){ toast('L\'IMEI doit faire 15 chiffres (' + acqData.imei.length + ' saisis)', true); return; }
-  if(!acqData.brand.trim() || !acqData.model.trim()){ toast('Marque et modèle requis', true); return; }
+  if(acqData.brand === 'Autre' && (acqData.brand_other||'').trim()) { /* marque saisie */ }
+  else if(!acqData.brand || acqData.brand === 'Autre'){ toast('Choisis la marque', true); return; }
+  if(!acqData.model.trim()){ toast('Choisis le modèle', true); return; }
+  if(!acqData.color){ toast('Choisis la couleur', true); return; }
   if(acqData.is_new) acqStep = 3; else acqStep = 2;
   renderAcq();
+}
+function sellMargin(m){
+  const b = toNum(acqData.buy_price); if(isNaN(b) || b <= 0){ toast("Saisis d'abord le prix d'achat", true); return; }
+  const v = Math.round(b * (1 + m/100) / 10) * 10; acqData.sell_price = String(v); const el = $('acqSellP'); if(el) el.value = v;
 }
 function acqNext2(){
   if(acqData.batt !== '' && !(toNum(acqData.batt) >= 0 && toNum(acqData.batt) <= 100)){ toast('Batterie : un pourcentage entre 0 et 100', true); return; }
@@ -1177,8 +1238,8 @@ async function finishAcq(){
     toast('Test incomplet ou prix de vente absent : l\'appareil ira dans « À tester »');
   await act('btnFinAcq', async () => {
     const res = await api.post('/api/devices', {
-      imei: d.imei, brand: d.brand, model: d.model, color: d.color, capacity: d.storage,
-      grade: d.is_new ? null : d.grade, battery: d.is_new || d.batt === '' ? null : toNum(d.batt), is_new: d.is_new,
+      imei: d.imei, brand: d.brand === 'Autre' ? d.brand_other.trim() : d.brand, model: d.model, color: d.color, capacity: d.storage,
+      battery: d.is_new || d.batt === '' ? null : toNum(d.batt), is_new: d.is_new,
       icloud_locked: d.icloud === 'bloque', source_type: d.src,
       seller: rep ? { name: d.seller_name, phone: d.seller_phone, id_doc_type: d.id_type, id_doc_num: d.id_number } : undefined,
       supplier: !rep ? { name: d.supplier_name } : undefined, invoice_ref: !rep ? d.invoice_ref : undefined,
@@ -1238,7 +1299,7 @@ async function renderSale(){
         <div class="card" style="margin-top:4px"><div class="card-h">Appareil<button class="chip" onclick="saleDevId=null;saleStep=0;renderSale()">Changer</button></div>
           <dl class="kv"><dt>${esc(saleDev.brand)} ${esc(saleDev.model)} ${esc(saleDev.capacity||'')}</dt><dd>${saleDev.sale_price!=null?dt(saleDev.sale_price):'—'}</dd></dl>
           <dl class="kv"><dt>IMEI</dt><dd class="mono">${esc(saleDev.imei)}</dd></dl>
-          <dl class="kv"><dt>État</dt><dd>${saleDev.is_new?'Neuf':'Grade '+esc(saleDev.grade||'?')} · ${saleDev.battery!=null?saleDev.battery+' %':'?'}</dd></dl>
+          <dl class="kv"><dt>État</dt><dd>${saleDev.is_new?'Neuf':'Occasion'} · ${saleDev.battery!=null?saleDev.battery+' %':'?'}</dd></dl>
         </div>
         <div class="field" style="margin-top:14px"><label>Téléphone du client</label><input id="salePhone" inputmode="tel" value="${esc(saleData.client_phone)}" placeholder="22 000 000" oninput="saleData.client_phone=this.value"></div>
         <div class="field"><label>Nom du client</label><input id="saleName" value="${esc(saleData.client_name)}" placeholder="Karim Trabelsi" oninput="saleData.client_name=this.value"></div>
