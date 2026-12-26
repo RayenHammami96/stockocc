@@ -219,6 +219,29 @@ nav button.on{color:var(--teal)}
 .spin.dark{border-color:rgba(19,28,38,.2);border-top-color:var(--ink)}
 @keyframes sp{to{transform:rotate(360deg)}}
 .empty{padding:40px 24px;text-align:center;color:var(--ink-3);font-size:14px}
+/* ---- v6 : corrections et ajouts ---- */
+.imei-bar input,.search input,.field input,.field select,.field textarea{font-size:16px}  /* évite le zoom automatique d'iOS */
+.btn-danger{background:var(--clay);color:#fff}
+.btn-sm{height:38px;font-size:13.5px;border-radius:9px}
+.pinbig{font-family:'DM Mono',monospace;font-size:40px;letter-spacing:.28em;text-align:center;font-weight:500;padding:10px 0 4px;color:var(--teal)}
+.banner{display:flex;gap:10px;padding:11px 12px;border-radius:11px;margin:10px 14px 0;font-size:13.5px;line-height:1.35}
+.sec{display:flex;gap:7px;overflow-x:auto;padding:8px 14px 2px;scrollbar-width:none}
+.sec::-webkit-scrollbar{display:none}
+.bar{height:7px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar>i{display:block;height:100%;background:var(--teal);border-radius:4px}
+.rcpt{background:#fff;border:1px dashed #B7C0C9;border-radius:14px;margin:14px;padding:16px;font-size:14px}
+.rcpt h2{margin:0 0 2px;font-size:18px}
+.rcpt hr{border:0;border-top:1px dashed #C9D1D8;margin:12px 0}
+.rcpt .rl{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
+.rcpt .rl span:first-child{color:var(--ink-2)}
+.rcpt .tot{font-weight:700;font-size:16px}
+.small{font-size:12.5px;color:var(--ink-3)}
+.pill.p-ok{background:var(--teal-soft);color:var(--teal)}
+.row.noclick{cursor:default}
+.sheet .field:last-of-type{margin-bottom:4px}
+.ver{text-align:center;font-size:11.5px;color:var(--ink-3);padding:6px 0 14px}
+.boot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:70vh;padding:0 30px;text-align:center;color:var(--ink-2)}
+.boot .mark{width:58px;height:58px;font-size:22px}
 </style>
 </head>
 <body>
@@ -226,16 +249,19 @@ nav button.on{color:var(--teal)}
 <header id="hdr"></header>
 <main id="main">
 
-<section class="screen on" id="s-home">
+<section class="screen on" id="s-boot"><div class="boot"><div class="mark" style="background:var(--teal)">SO</div><div><span class="spin dark"></span></div><div id="bootMsg">Chargement…</div></div></section>
+
+<section class="screen" id="s-home">
   <div class="hero">
     <p>Cherche un appareil par IMEI, modèle ou nom du client</p>
     <div class="imei-bar">
-      <input class="mono" id="heroSearch" placeholder="35 301211 093284 7" inputmode="numeric" oninput="heroSearchFn(this.value)">
-      <button class="scan" onclick="openSheet('scan')" aria-label="Scanner">
+      <input class="mono" id="heroSearch" placeholder="IMEI, modèle, client…" oninput="heroSearchFn(this.value)" autocomplete="off">
+      <button class="scan" onclick="openSheet('scan','hero')" aria-label="Scanner">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10"/></svg>
       </button>
     </div>
   </div>
+  <div class="list" id="heroResults" style="display:none"></div>
   <div class="stats" id="homeStats"><div class="stat"><span class="v"><span class="spin dark"></span></span><span class="l">Chargement…</span></div></div>
   <div id="homeAlerts"></div>
   <div class="actions" id="homeActions"></div>
@@ -247,9 +273,10 @@ nav button.on{color:var(--teal)}
   <div class="pad"><h1>Stock</h1></div>
   <div class="search">
     <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-    <input id="stockSearch" placeholder="IMEI, modèle, client…" oninput="renderStock()">
+    <input id="stockSearch" placeholder="IMEI, modèle, client…" oninput="debounce('stock',renderStock,300)" autocomplete="off">
   </div>
   <div class="filters" id="stockFilters"></div>
+  <div class="sec" id="stockPdvs"></div>
   <div class="list" id="stockList"></div>
   <p class="note" id="stockNote"></p>
 </section>
@@ -272,16 +299,19 @@ nav button.on{color:var(--teal)}
 </section>
 
 <section class="screen" id="s-warranty">
-  <div class="pad"><h1>Garantie &amp; SAV</h1><p class="sub">Tape l'IMEI pour voir la couverture immédiatement.</p></div>
+  <div class="pad"><h1>Garantie &amp; SAV</h1><p class="sub">Tape l'IMEI (ou le nom / numéro du client) pour voir la couverture.</p></div>
   <div class="search">
     <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-    <input id="warSearch" class="mono" placeholder="IMEI ou n° de bon" oninput="renderWarranty()">
+    <input id="warSearch" class="mono" placeholder="IMEI, client, téléphone" oninput="debounce('war',renderWarranty,350)" autocomplete="off">
+    <button class="chip" onclick="openSheet('scan','war')" style="border:0;padding:4px 6px">Scan</button>
   </div>
   <div id="warBody"></div>
 </section>
 
 <section class="screen" id="s-reports">
   <div class="pad"><h1>Rapports</h1><p class="sub" id="repSub">Chargement…</p></div>
+  <div class="filters" id="repPeriods"></div>
+  <div class="sec" id="repPdvs"></div>
   <div id="repBody"></div>
 </section>
 
@@ -290,6 +320,7 @@ nav button.on{color:var(--teal)}
   <div id="shopBody"></div>
   <div class="pad"><h2>Droits par rôle</h2></div>
   <div id="permBody"></div>
+  <div class="ver" id="verLine"></div>
 </section>
 
 <section class="screen" id="s-auth"><div id="authBody"></div></section>
@@ -303,6 +334,8 @@ nav button.on{color:var(--teal)}
   <button class="dback" onclick="go('more')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>Réglages</button>
   <div id="teamBody"></div>
 </section>
+
+<section class="screen" id="s-suspended"><div id="suspBody"></div></section>
 
 <section class="screen" id="s-admin"><div id="adminBody"></div></section>
 <section class="screen" id="s-shop">
@@ -330,30 +363,98 @@ nav button.on{color:var(--teal)}
 </div>
 <script>
 /* ========================================================
+   Stock Occasion — application mobile (v0.6.0)
+   Une seule page ; toutes les données viennent de l'API.
+   ======================================================== */
+const APP_VERSION = '0.6.0';
+
+/* ---------- utilitaires ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+function lsGet(k){ try { return localStorage.getItem(k) || ''; } catch(e){ return ''; } }
+function lsSet(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+function lsDel(k){ try { localStorage.removeItem(k); } catch(e){} }
+// Les champs décimaux des claviers français donnent "1750,5" : on accepte la virgule.
+const toNum = v => { const s = String(v ?? '').replace(/\s/g,'').replace(',','.'); return s === '' ? NaN : Number(s); };
+const digits = v => String(v ?? '').replace(/\D/g,'');
+const timers = {};
+function debounce(key, fn, ms){ clearTimeout(timers[key]); timers[key] = setTimeout(fn, ms); }
+
+function dtn(n){
+  const p = (Math.round(Number(n)*1000)/1000).toFixed(3).split('.');
+  return p[0].replace(/\B(?=(\d{3})+(?!\d))/g,'\u00a0') + ',' + p[1];
+}
+const dtShort = n => dtn(n).replace(/,000$/,'');
+const dt = n => dtShort(n) + ' DT';
+// Safari refuse "2026-12-26 15:00:00" : on normalise (les dates du serveur sont en UTC).
+function parseTs(s){
+  if(!s) return null;
+  const t = String(s);
+  const d = new Date(t.length === 10 ? t+'T00:00:00Z' : (t.includes('T') ? t : t.replace(' ','T')+'Z'));
+  return isNaN(d) ? null : d;
+}
+function fmtDate(s){ const d = parseTs(s); return d ? d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'}) : '—'; }
+function initials(n){ const w=(n||'').trim().split(/\s+/).filter(Boolean); return ((w[0]||'?')[0]+((w[1]||'')[0]||'')).toUpperCase()||'?'; }
+function mark(color,short,size,fs){ return `<div class="mark" style="width:${size}px;height:${size}px;font-size:${fs}px;background:${esc(color)}">${esc(short)}</div>`; }
+function phoneFmt(p){ const s = digits(p); return s.length===8 ? s.replace(/(\d{2})(\d{3})(\d{3})/,'$1 $2 $3') : (p||''); }
+const ICON_WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 8v5M12 17h.01M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>';
+const ICON_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+const ICON_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>';
+
+/* ========================================================
    COUCHE API
    ======================================================== */
-let TOKEN = localStorage.getItem('so_token') || '';
-let ME = null; // résultat de /api/me
+let TOKEN = lsGet('so_token');
+let ME = null;           // { id,name,phone,role,pdv_id, tenant, pdvs, usage }
+
+class ApiError extends Error {
+  constructor(msg, status, data){ super(msg); this.status = status; this.data = data; }
+}
 
 async function apiFetch(method, path, body){
-  const opts = {
-    method,
-    headers: { 'Content-Type':'application/json', ...(TOKEN ? {'Authorization':'Bearer '+TOKEN} : {}) }
-  };
-  if(body) opts.body = JSON.stringify(body);
-  try {
-    const r = await fetch(path, opts);
-    const data = await r.json();
-    if(!r.ok) throw new Error(data.error || data.message || 'Erreur '+r.status);
-    return data;
-  } catch(e) {
-    throw e;
+  const opts = { method, headers: { 'Content-Type':'application/json', ...(TOKEN ? {'Authorization':'Bearer '+TOKEN} : {}) } };
+  if(body !== undefined) opts.body = JSON.stringify(body);
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), 75000);   // le plan gratuit de Render peut mettre ~50 s à se réveiller
+  opts.signal = ctl.signal;
+  let r;
+  try { r = await fetch(path, opts); }
+  catch(e){
+    throw new ApiError(e.name === 'AbortError'
+      ? 'Le serveur met trop de temps à répondre — réessaie'
+      : 'Connexion impossible — vérifie ton réseau et réessaie', 0);
+  } finally { clearTimeout(to); }
+  let data = null;
+  try { data = await r.json(); } catch(_){}
+  if(!r.ok){
+    const msg = (data && (data.error || data.message)) || ('Erreur ' + r.status);
+    if(r.status === 401 && TOKEN && path !== '/api/login') sessionLost();
+    if(r.status === 402 && data && data.error === 'boutique suspendue') showSuspended();
+    throw new ApiError(msg, r.status, data);
   }
+  return data;
 }
 const api = {
-  get: p => apiFetch('GET', p),
-  post: (p,b) => apiFetch('POST', p, b),
+  get:   p => apiFetch('GET', p),
+  post:  (p,b) => apiFetch('POST', p, b || {}),
+  patch: (p,b) => apiFetch('PATCH', p, b || {}),
 };
+
+function sessionLost(){
+  if(!TOKEN) return;
+  TOKEN = ''; ME = null; lsDel('so_token'); pdvId = ''; pdvName = '';
+  go('auth');
+  toast('Session expirée — reconnecte-toi', true);
+}
+
+// Lance une action liée à un bouton : désactive le bouton, affiche l'erreur, le réactive.
+async function act(btnId, fn){
+  const b = btnId ? $(btnId) : null;
+  if(b){ if(b.disabled) return; b.disabled = true; }
+  try { await fn(); }
+  catch(e){ toast(e.message || 'Erreur', true); }
+  finally { const b2 = btnId ? $(btnId) : null; if(b2) b2.disabled = false; }
+}
 
 /* ========================================================
    ÉTAT GLOBAL
@@ -361,44 +462,48 @@ const api = {
 const ST = {
   stock:{l:"En stock",c:"p-stock"}, test:{l:"À tester",c:"p-test"},
   reserve:{l:"Réservé",c:"p-resa"}, vendu:{l:"Vendu",c:"p-vendu"},
-  bloque:{l:"iCloud bloqué",c:"p-alert"}, sav:{l:"En SAV",c:"p-sav"}
+  bloque:{l:"iCloud bloqué",c:"p-alert"}, sav:{l:"En SAV",c:"p-sav"}, sorti:{l:"Sorti",c:"p-vendu"}
 };
 const ROLES = {
-  vendeur:{name:"Vendeur",tabs:["home","stock","warranty","more"],cost:false,margin:false,team:false},
-  stock:{name:"Resp. stock",tabs:["home","stock","warranty","more"],cost:true,margin:false,team:false},
-  gerant:{name:"Gérant",tabs:["home","stock","reports","more"],cost:true,margin:true,team:true},
-  proprio:{name:"Propriétaire",tabs:["home","stock","reports","more"],cost:true,margin:true,team:true},
-  editeur:{name:"Éditeur",tabs:["admin"],cost:true,margin:true,team:true}
+  vendeur:{name:"Vendeur",tabs:["home","stock","warranty","more"],
+    desc:"Vend, réserve, saisit une reprise et vérifie les garanties. Ne voit ni les prix d'achat ni les marges."},
+  stock:{name:"Resp. stock",tabs:["home","stock","warranty","more"],
+    desc:"Saisit et valide les entrées, teste, transfère entre points de vente. Voit les prix d'achat."},
+  gerant:{name:"Gérant",tabs:["home","stock","reports","more"],
+    desc:"Accès complet à la boutique : marges, chiffre d'affaires, équipe, remises au-delà de 200 DT."},
+  proprio:{name:"Propriétaire",tabs:["home","stock","reports","more"],
+    desc:"Comme le gérant, plus la marque, les points de vente, le code des gérants et l'abonnement."},
+  editeur:{name:"Éditeur",tabs:["admin"],desc:"Console d'administration : valide et suit les boutiques clientes."}
 };
-const RANK = {vendeur:1,stock:2,gerant:3,proprio:4,editeur:5};
-const TST = {actif:{l:"Actif",c:"p-stock"},essai:{l:"Essai",c:"p-essai"},attente:{l:"En attente",c:"p-attente"},attente_paiement:{l:"En attente",c:"p-attente"},suspendu:{l:"Suspendu",c:"p-susp"},ferme:{l:"Fermé",c:"p-alert"}};
+const RANK = {vendeur:1,stock:2,gerant:3,proprio:4,editeur:9};
+const TST = {actif:{l:"Actif",c:"p-stock"},essai:{l:"Essai",c:"p-essai"},attente_paiement:{l:"Paiement attendu",c:"p-attente"},suspendu:{l:"Suspendu",c:"p-susp"},ferme:{l:"Fermé",c:"p-alert"}};
+const PAYM = {especes:'Espèces', d17:'D17', carte:'Carte', virement:'Virement', facilite:'Facilité'};
 
-let cur = 'auth', backTo = 'home', MODE = 'auth';
-let stockFilter = 'all', stockDevices = [];
-let acqStep = 1, saleStep = 1, saleDevId = null;
-let acqData = {imei:'',brand:'',model:'',color:'',storage:'128 Go',grade:'A',batt:'',
-               src:'particulier',checks:{ecran:1,tactile:1,faceid:1,cam:1,charge:1,son:0},
-               sig:false,seller_name:'',seller_phone:'',id_type:'cin',id_number:'',
-               supplier_name:'',invoice_ref:'',buy_price:'',sell_price:'',warranty_months:3,pdv_id:''};
-let saleData = {client_name:'',client_phone:'',warranty_months:3,price:'',discount:0,payment:'especes'};
-let pinBuffer = '', phoneValue = '';
-let obStep=1,obCol=0,obPdvs=['Boutique principale'],obName='',obCity='',obPhone='';
-let adFilter='all', shopId=null;
-let payMonths=1,payMode=0;
+let cur = 'boot', backTo = 'home', MODE = 'auth';
+let stockFilter = 'all', stockPdv = '', curDev = null;
+let acqStep = 1, saleStep = 1, saleDevId = null, saleResult = null;
+let pinBuffer = '', phoneValue = '', loggingIn = false;
+let obStep=1, obCol=0, obPdvs=['Boutique principale'], obName='', obCity='', obPhone='', obOwner='', obOwnerPhone='', obPin='', obPin2='';
+let adFilter='all', shopId=null, shopData=null;
+let payMonths=1, payMethod='virement';
+let repPeriod='month', repPdv='';
 let pdvId = '', pdvName = '';
+let scanTarget = '';
 
-const $ = id => document.getElementById(id);
 const R = () => ROLES[ME?.role || 'vendeur'];
-const canDo = min => (RANK[ME?.role||'vendeur']||0) >= (RANK[min]||0);
+const canDo = min => (RANK[ME?.role || 'vendeur'] || 0) >= (RANK[min] || 0);
 
-function dtn(n){
-  const p=(Math.round(Number(n)*1000)/1000).toFixed(3).split('.');
-  return p[0].replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+p[1];
+const COLORS = ['#0F5E5C','#2B4B8C','#8C3A2B','#1F6B3A','#8C6A1B','#5B3A8C'];
+function softOf(hex){
+  const n = parseInt(hex.slice(1),16), c = [n>>16&255, n>>8&255, n&255];
+  return '#' + c.map(v => Math.round(255-(255-v)*0.13).toString(16).padStart(2,'0')).join('');
 }
-const dt = n => dtn(n)+' DT';
-function fmtDate(s){ if(!s)return '—'; const d=new Date(s); return d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'}); }
-function initials(n){ const w=(n||'').trim().split(/\s+/).filter(Boolean); return ((w[0]||'?')[0]+((w[1]||'')[0]||'')).toUpperCase()||'?'; }
-function mark(color,short,size,fs){ return `<div class="mark" style="width:${size}px;height:${size}px;font-size:${fs}px;background:${color}">${short}</div>`; }
+function applyBrand(color){
+  const col = /^#[0-9a-fA-F]{6}$/.test(color||'') ? color : '#0F5E5C';
+  document.documentElement.style.setProperty('--teal', col);
+  document.documentElement.style.setProperty('--teal-soft', softOf(col));
+  const m = document.querySelector('meta[name=theme-color]'); if(m) m.setAttribute('content', col);
+}
 
 /* ========================================================
    NAVIGATION
@@ -414,21 +519,27 @@ const NAVICONS = {
 const NAVLABEL = {home:"Accueil",stock:"Stock",warranty:"Garantie",reports:"Rapports",more:"Réglages",admin:"Boutiques"};
 
 function renderNav(){
-  const n=$('nav');
-  if(MODE!=='app'){n.style.display='none';return;}
-  n.style.display='flex';
-  const tabs = R().tabs;
-  n.innerHTML = tabs.map(t=>`<button class="${cur===t?'on':''}" onclick="go('${t}')">
+  const n = $('nav');
+  if(MODE !== 'app'){ n.style.display = 'none'; return; }
+  n.style.display = 'flex';
+  n.innerHTML = R().tabs.map(t => `<button class="${cur===t?'on':''}" onclick="go('${t}')">
     <svg viewBox="0 0 24 24">${NAVICONS[t]||NAVICONS.home}</svg>${NAVLABEL[t]||t}</button>`).join('');
 }
 
-function go(s){
+function show(s){
   cur = s;
-  MODE = ['auth','onboard'].includes(s) ? 'auth' : (['admin','shop'].includes(s) ? 'admin' : 'app');
-  document.querySelectorAll('.screen').forEach(e=>e.classList.remove('on'));
+  document.querySelectorAll('.screen').forEach(e => e.classList.remove('on'));
   $('s-'+s).classList.add('on');
-  $('main').scrollTop=0;
-  $('fab').style.display = ['home','stock'].includes(s) ? 'grid':'none';
+  $('main').scrollTop = 0;
+}
+
+function go(s){
+  MODE = ['auth','onboard','boot','suspended'].includes(s) ? 'auth' : (['admin','shop'].includes(s) ? 'admin' : 'app');
+  show(s);
+  $('fab').style.display = ['home','stock'].includes(s) ? 'grid' : 'none';
+  closeSheet();
+  renderHeader();
+  renderNav();
   if(s==='home') renderHome();
   if(s==='stock') renderStock();
   if(s==='warranty') renderWarranty();
@@ -440,248 +551,274 @@ function go(s){
   if(s==='onboard') renderOnboard();
   if(s==='team') renderTeam();
   if(s==='admin') renderAdmin();
-  renderHeader();
-  renderNav();
-  closeSheet();
 }
 
+let toastTimer = null;
 function toast(m, isErr){
-  const el=$('toast'), ic=$('toast').querySelector('svg');
-  $('toastMsg').textContent=m;
-  el.classList.toggle('err',!!isErr);
-  ic.innerHTML = isErr
+  const el = $('toast');
+  $('toastMsg').textContent = m;
+  el.classList.toggle('err', !!isErr);
+  el.querySelector('svg').innerHTML = isErr
     ? '<path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/>'
     : '<path d="M20 6L9 17l-5-5"/>';
   el.classList.add('on');
-  setTimeout(()=>el.classList.remove('on'),2800);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('on'), isErr ? 4200 : 2800);
 }
 
 /* ========================================================
-   HEADER
+   EN-TÊTE
    ======================================================== */
 function renderHeader(){
-  const h=$('hdr');
-  if(MODE==='auth'){h.style.display='none';return;}
-  h.style.display='flex';
-  if(MODE==='admin'){
-    h.innerHTML=`${mark('#131C26','SO',28,12)}<b style="font-size:15.5px;letter-spacing:-.02em">Console éditeur</b>
-      <div class="hdr-right"><button class="chip" onclick="logout()">Déconnexion</button></div>`;
+  const h = $('hdr');
+  if(MODE === 'auth'){ h.style.display = 'none'; return; }
+  h.style.display = 'flex';
+  if(MODE === 'admin'){
+    h.innerHTML = `${mark('#131C26','SO',28,12)}<b style="font-size:15.5px;letter-spacing:-.02em">Console éditeur</b>
+      <div class="hdr-right"><button class="chip" onclick="openSheet('mypin')">Code</button><button class="chip" onclick="logout()">Déconnexion</button></div>`;
     return;
   }
   const t = ME?.tenant;
   const brand = t
-    ? `${mark(t.color||'#0F5E5C', initials(t.name), 28, 12)}<b style="font-size:15.5px;letter-spacing:-.02em">${t.name}</b>`
+    ? `${mark(t.color||'#0F5E5C', initials(t.name), 28, 12)}<b style="font-size:15.5px;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px">${esc(t.name)}</b>`
     : `${mark('#0F5E5C','SO',28,12)}<b style="font-size:15.5px;letter-spacing:-.02em">Stock Occasion</b>`;
-  const pdvList = ME?.pdvs || [];
-  const pdvBtn = pdvList.length > 1
-    ? `<button class="chip" onclick="openSheet('pdv')"><span class="dot"></span>${pdvName||'PDV'}</button>`
-    : (pdvName ? `<span class="chip"><span class="dot"></span>${pdvName}</span>` : '');
-  h.innerHTML=`${brand}
+  const list = ME?.pdvs || [];
+  const pdvBtn = list.length > 1
+    ? `<button class="chip" onclick="openSheet('pdv')"><span class="dot"></span>${esc(pdvName||'PDV')}</button>`
+    : (pdvName ? `<span class="chip"><span class="dot"></span>${esc(pdvName)}</span>` : '');
+  h.innerHTML = `${brand}
     <div class="hdr-right">
       ${pdvBtn}
-      <button class="chip role" onclick="void 0">${R().name}</button>
-      <button class="chip" onclick="logout()">⏻</button>
+      <button class="chip role" onclick="openSheet('role')">${esc(R().name)}</button>
+      <button class="chip" onclick="logout()" aria-label="Déconnexion">⏻</button>
     </div>`;
 }
 
 /* ========================================================
-   AUTH — LOGIN
+   CONNEXION
    ======================================================== */
 function renderAuth(){
-  $('authBody').innerHTML=`<div class="auth">
+  $('authBody').innerHTML = `<div class="auth">
     <div class="auth-top">
       <div class="mark" style="width:58px;height:58px;font-size:22px;background:var(--teal)">SO</div>
       <h1>Stock Occasion</h1>
       <p class="sub">Entre ton numéro, puis ton code à 4 chiffres.</p>
     </div>
     <div class="field" style="margin:0 0 16px"><label>Numéro de téléphone</label>
-      <input id="loginPhone" inputmode="tel" placeholder="20 000 000" value="${phoneValue}" oninput="phoneValue=this.value;pinBuffer='';renderPinDots()">
+      <input id="loginPhone" inputmode="tel" autocomplete="username" placeholder="20 000 000" value="${esc(phoneValue)}" oninput="phoneValue=this.value;pinBuffer='';renderPinDots()">
     </div>
-    <div class="pinrow" id="pinDots">${[0,1,2,3].map(i=>`<div class="pindot">&nbsp;</div>`).join('')}</div>
-    <p class="note" style="text-align:center;padding:0">Ton numéro est ton identifiant dans la boutique.</p>
+    <div class="pinrow" id="pinDots"></div>
+    <p class="note" style="text-align:center;padding:0" id="loginNote">Ton numéro est ton identifiant dans la boutique.</p>
     <div class="keys" id="pinKeys">
-      ${[1,2,3,4,5,6,7,8,9].map(k=>`<button onclick="pinKey('${k}')">${k}</button>`).join('')}
+      ${[1,2,3,4,5,6,7,8,9].map(k => `<button onclick="pinKey('${k}')">${k}</button>`).join('')}
       <button class="blank"></button>
       <button onclick="pinKey('0')">0</button>
       <button onclick="pinKey('back')">⌫</button>
     </div>
-    <div class="btn-row" style="margin:0 0 20px">
-      <button class="btn btn-s" onclick="go('onboard')">Créer ma boutique</button>
+    <div class="btn-row" style="margin:0 0 6px">
+      <button class="btn btn-s" onclick="obStep=1;go('onboard')">Créer ma boutique</button>
     </div>
+    <div class="ver">v${APP_VERSION}</div>
   </div>`;
+  renderPinDots();
 }
 
 function renderPinDots(){
   const dots = $('pinDots');
   if(!dots) return;
-  dots.innerHTML = [0,1,2,3].map(i=>`<div class="pindot ${i<pinBuffer.length?'on':''}">${i<pinBuffer.length?'•':''}</div>`).join('');
+  dots.innerHTML = [0,1,2,3].map(i => `<div class="pindot ${i<pinBuffer.length?'on':''}">${i<pinBuffer.length?'•':'&nbsp;'}</div>`).join('');
 }
 
 function pinKey(k){
-  if(k==='back'){ pinBuffer=pinBuffer.slice(0,-1); renderPinDots(); return; }
-  if(pinBuffer.length>=4) return;
+  if(loggingIn) return;
+  if(k === 'back'){ pinBuffer = pinBuffer.slice(0,-1); renderPinDots(); return; }
+  if(pinBuffer.length >= 4) return;
   pinBuffer += k;
   renderPinDots();
-  if(pinBuffer.length===4) doLogin();
+  if(pinBuffer.length === 4) doLogin();
 }
 
 async function doLogin(){
-  const phone = ($('loginPhone')||{}).value || phoneValue;
+  const phone = digits(($('loginPhone')||{}).value || phoneValue);
   const pin = pinBuffer;
-  pinBuffer='';
+  if(phone.length < 8){ pinBuffer = ''; renderPinDots(); toast('Entre ton numéro à 8 chiffres', true); return; }
+  loggingIn = true;
+  const note = $('loginNote'); if(note) note.textContent = 'Connexion… (le serveur peut mettre une minute à se réveiller)';
   try {
-    const data = await api.post('/api/login', {phone: phone.replace(/\s/g,''), pin});
+    const data = await api.post('/api/login', { phone, pin });
     TOKEN = data.token;
-    localStorage.setItem('so_token', TOKEN);
+    lsSet('so_token', TOKEN);
     await loadMe();
-    const firstTab = R().tabs[0];
-    go(firstTab);
-    toast('Connecté — ' + (ME?.name||''));
-  } catch(e) {
+    go(R().tabs[0]);
+    toast('Connecté — ' + (ME?.name || ''));
+  } catch(e){
+    pinBuffer = '';
     renderPinDots();
+    const n2 = $('loginNote'); if(n2) n2.textContent = 'Ton numéro est ton identifiant dans la boutique.';
     toast(e.message || 'Code incorrect', true);
-  }
+  } finally { loggingIn = false; }
 }
 
 async function loadMe(){
-  try {
-    const raw = await api.get('/api/me');
-    // /api/me peut retourner {user:{...}, pdvs:[...], tenant:{...}} ou directement les champs
-    ME = raw.user ? Object.assign({}, raw.user, {pdvs: raw.pdvs||[], tenant: raw.tenant||null}) : raw;
-    ME.pdvs = ME.pdvs || [];
-    // Set default PDV
-    if(ME.pdvs.length>0 && !pdvId){
-      pdvId = ME.pdvs[0].id;
-      pdvName = ME.pdvs[0].name;
-    }
-    // Apply brand color
-    const col = ME.tenant?.color || (raw.tenant?.color);
-    if(col){
-      document.documentElement.style.setProperty('--teal', col);
-      document.documentElement.style.setProperty('--teal-soft', ME.tenant?.soft_color||'#E2F0EE');
-    }
-  } catch(e){
-    console.error('loadMe error:', e);
-    // Seulement effacer si c'est vraiment une erreur auth (401/403), pas réseau
-    if(e.message && (e.message.includes('401')||e.message.includes('403')||e.message.includes('Unauthorized')||e.message.includes('token'))){
-      TOKEN=''; localStorage.removeItem('so_token'); ME=null;
-      pdvId=''; pdvName='';
-    }
-  }
+  const raw = await api.get('/api/me');
+  ME = Object.assign({}, raw.user, { pdvs: raw.pdvs || [], tenant: raw.tenant || null, usage: raw.usage || null });
+  const mine = ME.pdvs.find(p => p.id === ME.pdv_id) || ME.pdvs[0];
+  if(mine && !ME.pdvs.some(p => String(p.id) === String(pdvId))){ pdvId = mine.id; pdvName = mine.name; }
+  applyBrand(ME.tenant?.color);
 }
 
 function logout(){
-  TOKEN=''; ME=null; pdvId=''; pdvName=''; phoneValue=''; pinBuffer='';
-  localStorage.removeItem('so_token');
+  TOKEN = ''; ME = null; pdvId = ''; pdvName = ''; phoneValue = ''; pinBuffer = '';
+  lsDel('so_token');
+  applyBrand('#0F5E5C');
   go('auth');
 }
 
+function showSuspended(){
+  MODE = 'auth'; show('suspended'); renderHeader(); renderNav(); closeSheet();
+  $('fab').style.display = 'none';
+  $('suspBody').innerHTML = `<div class="auth"><div class="auth-top">
+    <div class="mark" style="width:58px;height:58px;font-size:22px;background:var(--clay)">!</div>
+    <h1>Abonnement suspendu</h1>
+    <p class="sub">L'accès de ta boutique est interrompu. Contacte l'éditeur du service pour régulariser l'abonnement : tes données sont conservées.</p></div>
+    <div class="btn-row"><button class="btn btn-s" onclick="logout()">Déconnexion</button></div></div>`;
+}
+
+const SHEETS = {};   // clé -> fonction(arg) qui rend le HTML de la feuille
+
 /* ========================================================
-   HOME
+   ACCUEIL
    ======================================================== */
 async function renderHome(){
-  // Stats + quick actions using real device data
   try {
-    const devs = await api.get('/api/devices');
-    const all = devs.devices || devs;
-    const inStock = all.filter(d=>d.status==='stock'||d.status==='reserve');
-    const toTest  = all.filter(d=>d.status==='test');
-    const sold    = all.filter(d=>d.status==='vendu');
-    const val     = inStock.reduce((s,d)=>s+(Number(d.buy_price)||0),0);
+    const all = await api.get('/api/devices');
+    const today = new Date().toISOString().slice(0,10);
+    const inStock = all.filter(d => d.status === 'stock' || d.status === 'reserve');
+    const toTest  = all.filter(d => d.status === 'test');
+    const sold    = all.filter(d => d.status === 'vendu' || d.status === 'sav');
+    const soldToday = all.filter(d => d.sold_at === today);
+    const blocked = all.filter(d => d.status === 'bloque');
+    const reserved = all.filter(d => d.status === 'reserve');
+    const inSav = all.filter(d => d.status === 'sav');
+    const dormant = all.filter(d => d.status === 'stock' && d.age_days > 60);
+    const role = ME?.role;
 
     let stats;
-    if(ME?.role==='vendeur')
-      stats=[[inStock.length,"En stock"],[sold.length,"Vendus"],[all.filter(d=>d.status==='reserve').length,"Réservés"]];
-    else if(ME?.role==='stock')
-      stats=[[inStock.length,"En stock"],[toTest.length,"À tester"],[all.filter(d=>d.status==='bloque').length,"Bloqués"]];
-    else
-      stats=[[dtn(val).replace(',000',''),"Valeur stock (DT)"],[inStock.length,"En stock"],[sold.length,"Vendus (total)"]];
+    if(role === 'vendeur')
+      stats = [[inStock.length,"En stock"],[soldToday.length,"Vendus aujourd'hui"],[reserved.length,"Réservés"]];
+    else if(role === 'stock')
+      stats = [[inStock.length,"En stock"],[toTest.length,"À tester"],[blocked.length,"Bloqués"]];
+    else {
+      const val = all.filter(d => ['stock','reserve','test','bloque'].includes(d.status))
+        .reduce((s,d) => s + (d.purchase_price||0) + (d.repair_cost||0), 0);
+      stats = [[dtShort(val),"Valeur stock (DT)"],[inStock.length,"En stock"],[sold.length,"Vendus (total)"]];
+    }
+    $('homeStats').innerHTML = stats.map(s => `<div class="stat"><span class="v">${esc(s[0])}</span><span class="l">${s[1]}</span></div>`).join('');
 
-    $('homeStats').innerHTML = stats.map(s=>`<div class="stat"><span class="v">${s[0]}</span><span class="l">${s[1]}</span></div>`).join('');
+    let al = '';
+    const u = ME?.usage, t = ME?.tenant;
+    if(t?.status === 'essai' && u) al += `<div class="alert good">${ICON_OK}<div><b>Essai gratuit : ${u.trial_days_left ?? '?'} jour(s) restant(s)</b>${u.devices}/${u.device_limit} appareils enregistrés.</div></div>`;
+    if(t?.status === 'attente_paiement') al += `<div class="alert warn">${ICON_CLOCK}<div><b>Essai terminé</b>Contacte l'éditeur pour activer l'abonnement. Les nouvelles entrées sont bloquées en attendant.</div></div>`;
+    if(blocked.length) al += `<div class="alert bad">${ICON_WARN}<div><b>${blocked.length} appareil(s) iCloud bloqué(s)</b>Ne pas régler le vendeur. <a onclick="stockFilter='bloque';go('stock')">Voir</a></div></div>`;
+    if(toTest.length && canDo('stock')) al += `<div class="alert warn">${ICON_CLOCK}<div><b>${toTest.length} appareil(s) à tester</b><a onclick="stockFilter='test';go('stock')">Les voir</a></div></div>`;
+    if(dormant.length && canDo('gerant')) al += `<div class="alert warn">${ICON_CLOCK}<div><b>${dormant.length} appareil(s) dormant(s) (&gt;60 jours)</b><a onclick="stockFilter='dormant';go('stock')">Les voir</a></div></div>`;
+    if(inSav.length) al += `<div class="alert warn">${ICON_WARN}<div><b>${inSav.length} appareil(s) en SAV</b><a onclick="stockFilter='sav';go('stock')">Voir</a></div></div>`;
+    $('homeAlerts').innerHTML = al;
 
-    // Alerts
-    const locked = all.filter(d=>d.icloud_status==='bloque'&&d.status!=='vendu');
-    const dormant = all.filter(d=>d.status==='stock'&&d.age_days>60);
-    let al='';
-    if(locked.length) al+=`<div class="alert bad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 8v5M12 17h.01M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg><div><b>${locked.length} appareil(s) iCloud bloqué(s)</b>Ne pas régler le(s) vendeur(s). <a onclick="stockFilter='bloque';go('stock')">Voir</a></div></div>`;
-    if(dormant.length&&canDo('gerant')) al+=`<div class="alert warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><b>${dormant.length} appareils dormants (&gt;60 jours)</b><a onclick="stockFilter='dormant';go('stock')">Les voir</a></div></div>`;
-    $('homeAlerts').innerHTML=al;
-
-    // Actions
-    const cart='<path d="M6 2l1.5 5h13L19 16H8L6 2zM9 21h.01M18 21h.01"/>',plus='<path d="M12 5v14M5 12h14"/>',
-          shield='<path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/>',chart='<path d="M4 20V10M10 20V4M16 20v-7"/>';
-    const A=(fn,ic,t,s)=>`<button class="action" onclick="${fn}"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round">${ic}</svg><b>${t}</b><span>${s}</span></button>`;
-    let acts='';
-    acts += A("startSale()",cart,"Vendre","Encaisser et éditer le bon");
-    acts += A("startAcq()",plus,"Entrée de stock","Achat ou reprise");
-    acts += A("go('warranty')",shield,"Garantie","Vérifier par IMEI");
+    const cart='<path d="M6 2l1.5 5h13L19 16H8L6 2zM9 21h.01M18 21h.01"/>', plus='<path d="M12 5v14M5 12h14"/>',
+          shield='<path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/>', chart='<path d="M4 20V10M10 20V4M16 20v-7"/>',
+          list='<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>';
+    const A = (fn,ic,tt,s) => `<button class="action" onclick="${fn}"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round">${ic}</svg><b>${tt}</b><span>${s}</span></button>`;
+    let acts = A("startSale()",cart,"Vendre","Encaisser et éditer le bon")
+             + A("startAcq()",plus,"Entrée de stock","Achat ou reprise")
+             + A("go('warranty')",shield,"Garantie & SAV","Vérifier par IMEI");
     if(canDo('gerant')) acts += A("go('reports')",chart,"Rapports","Marges et CA");
-    $('homeActions').innerHTML=acts;
+    else if(canDo('stock')) acts += A("stockFilter='test';go('stock')",list,"À tester ("+toTest.length+")","Valider les entrées");
+    else acts += A("stockFilter='stock';go('stock')",list,"Voir le stock","Prix et disponibilité");
+    $('homeActions').innerHTML = acts;
 
-    // Recent list
     $('homeListTitle').textContent = canDo('stock') ? 'Entrées récentes' : 'Derniers mouvements';
     const recent = all.slice(0,6);
-    $('homeList').innerHTML = recent.length ? recent.map(rowHTML).join('') : '<div class="empty">Aucun appareil en stock.</div>';
-
+    $('homeList').innerHTML = recent.length ? recent.map(rowHTML).join('')
+      : '<div class="empty">Aucun appareil pour le moment.<br>Commence par <b>Entrée de stock</b>.</div>';
   } catch(e){
-    const msg = e.message||'';
-    const isAuth = msg.includes('401')||msg.includes('token')||msg.includes('auth')||msg.toLowerCase().includes('pattern');
-    if(isAuth){ logout(); return; }
-    $('homeStats').innerHTML=`<div class="stat"><span class="v" style="font-size:13px;color:var(--clay)">!</span><span class="l">${msg||'Erreur réseau'}</span></div>`;
+    if(!TOKEN) return;
+    $('homeStats').innerHTML = `<div class="stat"><span class="v" style="font-size:13px;color:var(--clay)">!</span><span class="l">${esc(e.message||'Erreur réseau')}</span></div>`;
+    $('homeAlerts').innerHTML = `<div class="btn-row" style="margin:10px 14px 0"><button class="btn btn-s btn-sm" onclick="renderHome()">Réessayer</button></div>`;
   }
 }
 
+let heroSeq = 0, heroQ = '';
+function heroToStock(){ $('stockSearch').value = heroQ; stockFilter = 'all'; go('stock'); }
 function heroSearchFn(v){
-  if(v.length>=3){ stockFilter='all'; $('stockSearch').value=v; go('stock'); }
+  const box = $('heroResults');
+  const q = String(v||'').trim(); heroQ = q;
+  if(q.length < 3){ box.style.display = 'none'; box.innerHTML = ''; return; }
+  debounce('hero', async () => {
+    const seq = ++heroSeq;
+    try {
+      const list = await api.get('/api/devices?q=' + encodeURIComponent(digits(q).length >= 8 ? digits(q) : q));
+      if(seq !== heroSeq) return;
+      box.style.display = 'block';
+      box.innerHTML = list.length
+        ? list.slice(0,5).map(rowHTML).join('') + (list.length > 5 ? `<div class="empty" style="padding:12px"><a style="color:var(--teal);font-weight:600;cursor:pointer" onclick="heroToStock()">Voir les ${list.length} résultats</a></div>` : '')
+        : '<div class="empty" style="padding:18px">Aucun appareil trouvé.</div>';
+      if(list.length === 1 && digits(q).length === 15) openDevice(list[0].id);
+    } catch(e){ box.style.display = 'block'; box.innerHTML = `<div class="empty" style="padding:18px">${esc(e.message)}</div>`; }
+  }, 250);
 }
 
 /* ========================================================
    STOCK
    ======================================================== */
-const FILTERS=[["all","Tous"],["stock","En stock"],["test","À tester"],["reserve","Réservés"],["dormant","Dormants"],["vendu","Vendus"],["bloque","Bloqués"]];
+const FILTERS = [["all","Tous"],["stock","En stock"],["test","À tester"],["reserve","Réservés"],["dormant","Dormants"],["vendu","Vendus"],["sav","SAV"],["bloque","Bloqués"]];
 
 async function renderStock(){
-  $('stockFilters').innerHTML=FILTERS.map(f=>`<button class="f ${stockFilter===f[0]?'on':''}" onclick="stockFilter='${f[0]}';renderStock()">${f[1]}</button>`).join('');
-  $('stockList').innerHTML='<div class="empty"><span class="spin dark"></span></div>';
+  $('stockFilters').innerHTML = FILTERS.map(f => `<button class="f ${stockFilter===f[0]?'on':''}" onclick="stockFilter='${f[0]}';renderStock()">${f[1]}</button>`).join('');
+  const pdvs = ME?.pdvs || [];
+  $('stockPdvs').innerHTML = pdvs.length > 1
+    ? [['', 'Tous les points de vente'], ...pdvs.map(p => [String(p.id), p.name])]
+        .map(([id,n]) => `<button class="f ${String(stockPdv)===id?'on':''}" data-p="${esc(id)}" onclick="stockPdv=this.dataset.p;renderStock()">${esc(n)}</button>`).join('')
+    : '';
+  const box = $('stockList');
+  box.innerHTML = '<div class="empty"><span class="spin dark"></span></div>';
   try {
-    const q = ($('stockSearch').value||'').trim();
+    const q = ($('stockSearch').value || '').trim();
     const params = new URLSearchParams();
-    if(q) params.set('q',q);
-    if(stockFilter!=='all'&&stockFilter!=='dormant') params.set('status',stockFilter);
-    const res = await api.get('/api/devices?'+params.toString());
-    let list = res.devices || res;
-    if(stockFilter==='dormant') list = list.filter(d=>d.age_days>60&&d.status==='stock');
-    stockDevices = list;
-    const v = list.filter(d=>d.status!=='vendu').reduce((s,d)=>s+(Number(d.buy_price)||0),0);
-    $('stockNote').textContent = canDo('stock') ? `${list.length} appareil(s) · ${dt(v)} immobilisés` : `${list.length} appareil(s)`;
-    $('stockList').innerHTML = list.length ? list.map(rowHTML).join('') : '<div class="empty">Aucun appareil ne correspond.</div>';
+    if(q) params.set('q', q);
+    if(stockFilter !== 'all' && stockFilter !== 'dormant') params.set('status', stockFilter);
+    if(stockPdv) params.set('pdv_id', stockPdv);
+    let list = await api.get('/api/devices?' + params.toString());
+    if(stockFilter === 'dormant') list = list.filter(d => d.age_days > 60 && d.status === 'stock');
+    const live = list.filter(d => !['vendu','sav','sorti'].includes(d.status));
+    $('stockNote').textContent = canDo('stock')
+      ? `${list.length} appareil(s) · ${dt(live.reduce((s,d) => s + (d.purchase_price||0) + (d.repair_cost||0), 0))} immobilisés`
+      : `${list.length} appareil(s)`;
+    box.innerHTML = list.length ? list.map(rowHTML).join('') : '<div class="empty">Aucun appareil ne correspond.</div>';
   } catch(e){
-    $('stockList').innerHTML=`<div class="empty">${e.message}</div>`;
+    if(TOKEN) box.innerHTML = `<div class="empty">${esc(e.message)}<br><br><button class="btn btn-s btn-sm" style="width:auto;display:inline-flex;padding:0 16px" onclick="renderStock()">Réessayer</button></div>`;
   }
 }
 
-/* ========================================================
-   ROW HTML
-   ======================================================== */
 function rowHTML(d){
-  const st = d.status || d.st || 'stock';
-  const stObj = ST[st]||{l:st,c:'p-vendu'};
-  const grade = d.grade||'B';
-  const gc = d.is_new ? 'g-N':'g-'+grade;
-  const vente = d.sell_price||d.vente||0;
-  const achat = d.buy_price||d.achat||0;
-  const repa  = d.repair_cost||d.repa||0;
-  const marge = vente-achat-repa;
-  let right='';
-  if(canDo('gerant')&&vente) right=`<span class="price">${dt(vente)}</span><span class="price" style="font-weight:600;color:var(--teal);font-size:12.5px">+${dtn(marge).replace(',000','')}</span>`;
-  else if(vente) right=`<span class="price">${dt(vente)}</span>${canDo('stock')?`<span class="price" style="font-weight:500;color:var(--ink-3);font-size:12px">achat ${dtn(achat)}</span>`:''}`;
-  else right=`<span class="price" style="color:var(--ink-3);font-size:12.5px">—</span>`;
+  const stObj = ST[d.status] || {l:d.status, c:'p-vendu'};
+  const gc = d.is_new ? 'g-N' : 'g-' + (d.grade || 'B');
+  let right;
+  if(d.sale_price != null){
+    right = `<span class="price">${dt(d.sale_price)}</span>`;
+    if(canDo('gerant') && d.margin != null) right += `<span class="price" style="font-weight:600;color:${d.margin<0?'var(--clay)':'var(--teal)'};font-size:12.5px">${d.margin>=0?'+':''}${dtShort(d.margin)}</span>`;
+    else if(canDo('stock') && d.purchase_price != null) right += `<span class="price" style="font-weight:500;color:var(--ink-3);font-size:12px">achat ${dtShort(d.purchase_price)}</span>`;
+  } else right = `<span class="price" style="color:var(--ink-3);font-size:12.5px">prix à définir</span>`;
+  const meta = [`<span class="pill ${stObj.c}">${stObj.l}</span>`,
+    d.is_new ? '<span>Neuf</span>' : (d.grade ? `<span>Grade ${esc(d.grade)}</span>` : ''),
+    d.battery != null ? `<span>Batt. ${d.battery} %</span>` : '',
+    (ME?.pdvs||[]).length > 1 && d.pdv_name ? `<span>${esc(d.pdv_name)}</span>` : ''].join('');
   return `<div class="row" onclick="openDevice(${d.id})">
     <div class="grade ${gc}"></div>
     <div class="row-body">
-      <div class="row-title">${d.brand||''} ${d.model||d.m||''} <span style="font-weight:500;color:var(--ink-2);font-size:13px">${d.storage||d.cap||''} · ${d.color||d.col||''}</span></div>
-      <div class="row-meta"><span class="pill ${stObj.c}">${stObj.l}</span><span>Grade ${grade}</span><span>Batt. ${d.battery_health||d.batt||'?'} %</span></div>
-      <div class="row-imei mono">${d.imei||''}</div>
+      <div class="row-title">${esc(d.brand)} ${esc(d.model)} <span style="font-weight:500;color:var(--ink-2);font-size:13px">${esc(d.capacity||'')}${d.color?' · '+esc(d.color):''}</span></div>
+      <div class="row-meta">${meta}</div>
+      <div class="row-imei mono">${esc(d.imei)}</div>
     </div>
     <div class="row-right">${right}</div>
   </div>`;
@@ -690,663 +827,1052 @@ function rowHTML(d){
 /* ========================================================
    FICHE APPAREIL
    ======================================================== */
-async function openDevice(id){
-  backTo = ['stock','home','warranty'].includes(cur)?cur:'stock';
-  cur = 'device';
-  document.querySelectorAll('.screen').forEach(e=>e.classList.remove('on'));
-  $('s-device').classList.add('on');
-  $('main').scrollTop=0;
-  $('fab').style.display='none';
-  $('deviceBody').innerHTML='<div class="empty"><span class="spin dark"></span></div>';
-  renderNav();
-  try {
-    const d = await api.get('/api/devices/'+id);
-    const dev = d.device || d;
-    const events = d.events || [];
-    const st = dev.status||'stock';
-    const stObj = ST[st]||{l:st,c:'p-vendu'};
-    const vente=dev.sell_price||0, achat=dev.buy_price||0, repa=dev.repair_cost||0;
-    const marge=vente-achat-repa;
-    let h=`<div class="dhead">
-      <h1>${dev.brand||''} ${dev.model||''} ${dev.storage||''}</h1>
-      <p class="sub" style="margin:0 0 8px">${dev.color||''} · Grade ${dev.grade||''} · Batterie ${dev.battery_health||'?'} %</p>
-      <span class="pill ${stObj.c}">${stObj.l}</span>
-    </div>`;
-
-    if(dev.icloud_status==='bloque') h+=`<div class="alert bad" style="margin-top:12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 8v5M12 17h.01M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg><div><b>Compte iCloud toujours actif</b>Appareil non revendable. Ne pas régler le vendeur.</div></div>`;
-
-    h+=`<div class="card"><div class="card-h">Identité</div>
-      <dl class="kv"><dt>IMEI 1</dt><dd class="mono">${dev.imei||'—'}</dd></dl>
-      <dl class="kv"><dt>Couleur</dt><dd>${dev.color||'—'}</dd></dl>
-      <dl class="kv"><dt>Stockage</dt><dd>${dev.storage||'—'}</dd></dl>
-    </div>`;
-
-    h+=`<div class="card"><div class="card-h">Provenance</div>
-      <dl class="kv"><dt>Source</dt><dd>${dev.source_type==='particulier'?'Reprise particulier':'Fournisseur'}</dd></dl>
-      <dl class="kv"><dt>${dev.source_type==='particulier'?'Vendeur':'Fournisseur'}</dt><dd>${dev.seller_name||dev.supplier_name||'—'}</dd></dl>
-      ${dev.id_number?`<dl class="kv"><dt>CIN / Passeport</dt><dd class="mono">${dev.id_number}</dd></dl>`:''}
-      <dl class="kv"><dt>Date d'entrée</dt><dd>${fmtDate(dev.created_at)}</dd></dl>
-    </div>`;
-
-    h+=`<div class="card"><div class="card-h">Prix</div>
-      ${canDo('stock')?`<dl class="kv"><dt>Prix d'achat</dt><dd>${achat?dt(achat):'—'}</dd></dl>
-        <dl class="kv"><dt>Réparations</dt><dd>${repa?dt(repa):'—'}</dd></dl>`
-      :`<dl class="kv"><dt>Prix d'achat</dt><dd class="locked">Réservé au responsable</dd></dl>`}
-      <dl class="kv"><dt>Prix de vente</dt><dd>${vente?dt(vente):'À définir'}</dd></dl>
-      ${canDo('gerant')&&vente?`<dl class="kv"><dt>Marge</dt><dd style="color:var(--teal)">${dt(marge)} · ${Math.round(marge/vente*100)} %</dd></dl>`:''}
-    </div>`;
-
-    // Timeline
-    if(events.length){
-      h+=`<div class="card"><div class="card-h">Historique</div><div class="tl">`;
-      events.forEach(ev=>{
-        h+=`<div class="tl-i"><div class="tl-d"></div><div class="tl-c">
-          <b>${ev.event_type||ev.type||''}</b>
-          <span>${ev.note||''}</span>
-          <em>${fmtDate(ev.created_at)} · ${ev.user_name||''}</em>
-        </div></div>`;
-      });
-      h+=`</div></div>`;
-    }
-
-    // Actions
-    if(st==='stock') h+=`<div class="btn-row"><button class="btn btn-s" onclick="toast('Fonctionnalité à venir')">Réserver</button><button class="btn btn-p" onclick="saleDevId=${dev.id};startSale()">Vendre</button></div>`;
-    else if(st==='test'&&canDo('stock')) h+=`<div class="btn-row"><button class="btn btn-p" onclick="releaseDevice(${dev.id})">Terminer le test — mettre en vente</button></div>`;
-    else if(st==='reserve') h+=`<div class="btn-row"><button class="btn btn-s" onclick="toast('Réservation annulée')">Annuler</button><button class="btn btn-p" onclick="saleDevId=${dev.id};startSale()">Finaliser la vente</button></div>`;
-
-    $('deviceBody').innerHTML=h;
-  } catch(e){
-    $('deviceBody').innerHTML=`<div class="empty">${e.message}</div>`;
+const EVLABEL = {acquisition:'Entrée en stock', test:'Test', reparation:'Réparation', mise_en_vente:'Mise en vente',
+  transfert:'Transfert', reservation:'Réservation', vente:'Vente', sav:'Retour SAV', retour:'Retour du SAV', sortie:'Sortie'};
+function evText(e){
+  const d = e.data || {}, p = [];
+  switch(e.type){
+    case 'acquisition':
+      p.push(d.source === 'reprise' ? 'Reprise particulier' : 'Fournisseur');
+      if(d.price != null && canDo('stock')) p.push('achat ' + dt(d.price));
+      if(d.invoice_ref) p.push('facture ' + d.invoice_ref);
+      if(d.icloud === 'bloque') p.push('iCloud bloqué');
+      if(d.signed) p.push('attestation signée');
+      break;
+    case 'mise_en_vente': if(d.price != null) p.push(dt(d.price)); break;
+    case 'test': if(d.icloud === 'libre') p.push('iCloud débloqué'); break;
+    case 'reservation':
+      if(d.cancelled) p.push('réservation annulée');
+      else { p.push(d.customer_name || 'client'); if(d.customer_phone) p.push(phoneFmt(d.customer_phone)); if(d.deposit) p.push('acompte ' + dt(d.deposit)); }
+      break;
+    case 'vente':
+      if(d.price != null) p.push(dt(d.price - (d.discount||0)));
+      if(d.discount) p.push('remise ' + dt(d.discount));
+      if(d.payment_method) p.push(PAYM[d.payment_method] || d.payment_method);
+      if(d.approved_by) p.push('validée par ' + d.approved_by);
+      break;
+    case 'transfert': p.push((d.from || '?') + ' → ' + (d.to || '?')); break;
+    case 'sav': p.push(d.reason || ''); p.push(d.covered ? 'sous garantie' : 'hors garantie'); break;
+    case 'retour': if(d.note) p.push(d.note); if(d.repair_cost && canDo('stock')) p.push('coût ' + dt(d.repair_cost)); break;
+    case 'reparation': if(d.repair_cost != null && canDo('stock')) p.push('+' + dt(d.repair_cost)); if(d.note) p.push(d.note); break;
   }
+  return p.filter(Boolean).join(' · ');
 }
 
-async function releaseDevice(id){
+async function openDevice(id){
+  if(['stock','home','warranty','sale','reports'].includes(cur)) backTo = cur;
+  show('device'); MODE = 'app';
+  $('fab').style.display = 'none';
+  $('deviceBody').innerHTML = '<div class="empty"><span class="spin dark"></span></div>';
+  renderHeader(); renderNav(); closeSheet();
   try {
-    await api.post('/api/devices/'+id+'/release');
-    toast('Appareil mis en vente');
-    openDevice(id);
-  } catch(e){ toast(e.message,true); }
+    const res = await api.get('/api/devices/' + id);
+    curDev = res;
+    const dev = res.device, ev = res.events || [], prov = res.provenance || {}, sale = res.sale;
+    const st = dev.status, stObj = ST[st] || {l:st, c:'p-vendu'};
+    const lastEv = type => [...ev].reverse().find(e => e.type === type);
+    let h = `<div class="dhead">
+      <h1>${esc(dev.brand)} ${esc(dev.model)} ${esc(dev.capacity||'')}</h1>
+      <p class="sub" style="margin:0 0 8px">${esc(dev.color||'—')} · ${dev.is_new?'Neuf':'Grade '+esc(dev.grade||'?')} · Batterie ${dev.battery!=null?dev.battery+' %':'?'}</p>
+      <span class="pill ${stObj.c}">${stObj.l}</span>${dev.pdv_name?` <span class="pill p-vendu">${esc(dev.pdv_name)}</span>`:''}
+    </div>`;
+
+    if(st === 'bloque') h += `<div class="alert bad" style="margin-top:12px">${ICON_WARN}<div><b>Compte iCloud toujours actif</b>Appareil non revendable. Ne pas régler le vendeur.</div></div>`;
+    if(st === 'test') h += `<div class="alert warn" style="margin-top:12px">${ICON_CLOCK}<div><b>En attente de validation</b>${canDo('stock')?'Termine le test pour le mettre en vente.':'Un responsable doit valider cette entrée avant la vente.'}</div></div>`;
+    if(st === 'sav'){ const s = lastEv('sav'); h += `<div class="alert warn" style="margin-top:12px">${ICON_WARN}<div><b>En SAV</b>${esc(s?.data?.reason||'')}</div></div>`; }
+    if(st === 'reserve'){ const r = lastEv('reservation'); if(r?.data && !r.data.cancelled) h += `<div class="alert warn" style="margin-top:12px">${ICON_CLOCK}<div><b>Réservé pour ${esc(r.data.customer_name||'un client')}</b>${r.data.customer_phone?esc(phoneFmt(r.data.customer_phone)):''}${r.data.deposit?' · acompte '+dt(r.data.deposit):''}</div></div>`; }
+
+    h += `<div class="card"><div class="card-h">Identité</div>
+      <dl class="kv"><dt>IMEI</dt><dd class="mono">${esc(dev.imei)}</dd></dl>
+      <dl class="kv"><dt>Couleur</dt><dd>${esc(dev.color||'—')}</dd></dl>
+      <dl class="kv"><dt>Stockage</dt><dd>${esc(dev.capacity||'—')}</dd></dl>
+      <dl class="kv"><dt>Point de vente</dt><dd>${esc(dev.pdv_name||'—')}</dd></dl>
+      ${dev.notes?`<dl class="kv"><dt>Note</dt><dd>${esc(dev.notes)}</dd></dl>`:''}
+    </div>`;
+
+    h += `<div class="card"><div class="card-h">Provenance</div>
+      <dl class="kv"><dt>Source</dt><dd>${prov.type==='reprise'?'Reprise particulier':'Fournisseur'}</dd></dl>
+      <dl class="kv"><dt>${prov.type==='reprise'?'Vendeur':'Fournisseur'}</dt><dd>${esc(prov.seller?.name || prov.supplier?.name || '—')}</dd></dl>
+      ${prov.seller?.phone?`<dl class="kv"><dt>Téléphone</dt><dd>${esc(phoneFmt(prov.seller.phone))}</dd></dl>`:''}
+      ${prov.seller?.id_doc_num?`<dl class="kv"><dt>${prov.seller.id_doc_type==='passeport'?'Passeport':'CIN'}</dt><dd class="mono">${esc(prov.seller.id_doc_num)}</dd></dl>`:''}
+      <dl class="kv"><dt>Date d'entrée</dt><dd>${fmtDate(dev.acquired_at)}</dd></dl>
+    </div>`;
+
+    const sold = st === 'vendu' || st === 'sav';
+    h += `<div class="card"><div class="card-h">Prix</div>
+      ${canDo('stock')?`<dl class="kv"><dt>Prix d'achat</dt><dd>${dev.purchase_price?dt(dev.purchase_price):'—'}</dd></dl>
+        <dl class="kv"><dt>Réparations</dt><dd>${dev.repair_cost?dt(dev.repair_cost):'—'}</dd></dl>`
+        :`<dl class="kv"><dt>Prix d'achat</dt><dd class="locked">Réservé au responsable</dd></dl>`}
+      <dl class="kv"><dt>${sold?'Prix encaissé':'Prix de vente'}</dt><dd>${dev.sale_price!=null?dt(dev.sale_price):'À définir'}</dd></dl>
+      ${canDo('gerant')&&dev.margin!=null&&dev.sale_price?`<dl class="kv"><dt>Marge</dt><dd style="color:${dev.margin<0?'var(--clay)':'var(--teal)'}">${dt(dev.margin)} · ${Math.round(dev.margin/dev.sale_price*100)} %</dd></dl>`:''}
+    </div>`;
+
+    if(sale){
+      h += `<div class="card"><div class="card-h">Vente</div>
+        <dl class="kv"><dt>Client</dt><dd>${esc(sale.client_name||'—')}${sale.client_phone?'<br><span class="small">'+esc(phoneFmt(sale.client_phone))+'</span>':''}</dd></dl>
+        <dl class="kv"><dt>Date</dt><dd>${fmtDate(sale.sold_at)}</dd></dl>
+        <dl class="kv"><dt>Paiement</dt><dd>${esc(PAYM[sale.payment_method]||sale.payment_method)}${sale.discount?' · remise '+dt(sale.discount):''}</dd></dl>
+        <dl class="kv"><dt>Garantie</dt><dd>${sale.warranty_months} mois · jusqu'au ${fmtDate(dev.warranty_end)}</dd></dl>
+        <dl class="kv"><dt>Vendeur</dt><dd>${esc(sale.user_name||'—')}</dd></dl>
+      </div>`;
+    }
+
+    if(ev.length){
+      h += `<div class="card"><div class="card-h">Historique</div><div class="tl">` + ev.map(e => `<div class="tl-i"><div class="tl-d"></div><div class="tl-c">
+          <b>${esc(EVLABEL[e.type]||e.type)}</b>
+          <span>${esc(evText(e))}</span>
+          <em>${fmtDate(e.created_at)}${e.user_name?' · '+esc(e.user_name):''}${e.pdv_name?' · '+esc(e.pdv_name):''}</em>
+        </div></div>`).join('') + `</div></div>`;
+    }
+
+    const multiPdv = (ME?.pdvs||[]).length > 1;
+    let acts = '';
+    if(st === 'stock'){
+      acts += `<div class="btn-row"><button class="btn btn-s" onclick="openSheet('reserve')">Réserver</button><button class="btn btn-p" onclick="saleDevId=${dev.id};startSale(true)">Vendre</button></div>`;
+      if(canDo('stock')) acts += `<div class="btn-row" style="margin-top:0"><button class="btn btn-s" onclick="openSheet('edit')">Modifier la fiche</button>${multiPdv?`<button class="btn btn-s" onclick="openSheet('transfer')">Transférer</button>`:''}</div>`;
+    } else if(st === 'test' && canDo('stock')){
+      acts += `<div class="btn-row"><button class="btn btn-s" onclick="openSheet('edit')">Modifier</button><button class="btn btn-p" onclick="openSheet('release')">Terminer le test</button></div>`;
+      if(multiPdv) acts += `<div class="btn-row" style="margin-top:0"><button class="btn btn-s" onclick="openSheet('transfer')">Transférer</button></div>`;
+    } else if(st === 'bloque' && canDo('stock')){
+      acts += `<div class="btn-row"><button class="btn btn-p" id="btnUnlock" onclick="unlockDevice(${dev.id})">iCloud débloqué — remettre au test</button></div>`;
+    } else if(st === 'reserve'){
+      acts += `<div class="btn-row"><button class="btn btn-s" id="btnUnres" onclick="unreserveDevice(${dev.id})">Annuler la réservation</button><button class="btn btn-p" onclick="saleDevId=${dev.id};startSale(true)">Finaliser la vente</button></div>`;
+    } else if(st === 'vendu'){
+      acts += `<div class="btn-row"><button class="btn btn-p" onclick="openSheet('sav')">Ouvrir un retour SAV</button></div>`;
+    } else if(st === 'sav' && canDo('stock')){
+      acts += `<div class="btn-row"><button class="btn btn-p" onclick="openSheet('savclose')">Clôturer le SAV</button></div>`;
+    }
+    $('deviceBody').innerHTML = h + acts + '<div style="height:12px"></div>';
+  } catch(e){
+    if(TOKEN) $('deviceBody').innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+  }
+}
+const refreshDevice = () => openDevice(curDev.device.id);
+
+async function unlockDevice(id){
+  await act('btnUnlock', async () => { await api.post(`/api/devices/${id}/unlock`); toast('iCloud débloqué — appareil remis au test'); refreshDevice(); });
+}
+async function unreserveDevice(id){
+  await act('btnUnres', async () => { await api.post(`/api/devices/${id}/unreserve`); toast('Réservation annulée'); refreshDevice(); });
+}
+
+/* ---------- feuilles d'action sur un appareil ---------- */
+SHEETS.reserve = () => `<h3>Réserver cet appareil</h3>
+  <div class="field"><label>Nom du client</label><input id="rsName" placeholder="Karim Trabelsi"></div>
+  <div class="field"><label>Téléphone</label><input id="rsPhone" inputmode="tel" placeholder="22 000 000"></div>
+  <div class="field"><label>Acompte versé (DT) — facultatif</label><input id="rsDep" inputmode="decimal" placeholder="0"></div>
+  <div class="btn-row"><button class="btn btn-s" onclick="closeSheet()">Annuler</button><button class="btn btn-p" id="btnRs" onclick="doReserve()">Réserver</button></div>`;
+async function doReserve(){
+  const name = ($('rsName')||{}).value||'', dep = toNum(($('rsDep')||{}).value||'0');
+  if(!name.trim()){ toast('Nom du client requis', true); return; }
+  if(isNaN(dep) || dep < 0){ toast('Acompte invalide', true); return; }
+  await act('btnRs', async () => {
+    await api.post(`/api/devices/${curDev.device.id}/reserve`, { customer_name: name, customer_phone: ($('rsPhone')||{}).value, deposit: dep });
+    closeSheet(); toast('Appareil réservé'); refreshDevice();
+  });
+}
+
+SHEETS.release = () => `<h3>Terminer le test</h3>
+  <p class="note" style="margin:0 0 10px">L'appareil passe « En stock » et devient vendable.</p>
+  <div class="field"><label>Prix de vente (DT)</label><input id="rlPrice" inputmode="decimal" value="${esc(curDev.device.sale_price ?? '')}" placeholder="2290"></div>
+  <div class="btn-row"><button class="btn btn-s" onclick="closeSheet()">Annuler</button><button class="btn btn-p" id="btnRl" onclick="doRelease()">Mettre en vente</button></div>`;
+async function doRelease(){
+  const price = toNum(($('rlPrice')||{}).value);
+  if(!(price > 0)){ toast('Indique le prix de vente', true); return; }
+  await act('btnRl', async () => {
+    await api.post(`/api/devices/${curDev.device.id}/release`, { sale_price: price });
+    closeSheet(); toast('Appareil mis en vente'); refreshDevice();
+  });
+}
+
+SHEETS.transfer = () => {
+  const d = curDev.device;
+  const others = (ME?.pdvs||[]).filter(p => p.id !== d.pdv_id);
+  return `<h3>Transférer vers…</h3>` + (others.length
+    ? others.map(p => `<button class="opt" onclick="doTransfer(${p.id})"><div><b>${esc(p.name)}</b></div></button>`).join('')
+    : '<div class="empty">Aucun autre point de vente.</div>');
+};
+async function doTransfer(pid){
+  try { await api.post(`/api/devices/${curDev.device.id}/transfer`, { pdv_id: pid }); closeSheet(); toast('Appareil transféré'); refreshDevice(); }
+  catch(e){ toast(e.message, true); }
+}
+
+SHEETS.edit = () => { const d = curDev.device; return `<h3>Modifier la fiche</h3>
+  <div class="field"><label>Prix de vente (DT)</label><input id="edPrice" inputmode="decimal" value="${esc(d.sale_price ?? '')}"></div>
+  <div class="field"><label>Grade</label><div class="seg" id="edGrade">${['A','B','C'].map(g => `<button class="${d.grade===g?'on':''}" onclick="edGradeSel='${g}';[...$('edGrade').children].forEach(b=>b.classList.toggle('on',b.textContent==='${g}'))">${g}</button>`).join('')}</div></div>
+  <div class="field"><label>Batterie (%)</label><input id="edBatt" inputmode="numeric" value="${esc(d.battery ?? '')}"></div>
+  <div class="field"><label>Frais de réparation (DT)</label><input id="edRep" inputmode="decimal" value="${esc(d.repair_cost ?? 0)}"></div>
+  <div class="field"><label>Note</label><textarea id="edNotes">${esc(d.notes||'')}</textarea></div>
+  <div class="btn-row"><button class="btn btn-s" onclick="closeSheet()">Annuler</button><button class="btn btn-p" id="btnEd" onclick="doEdit()">Enregistrer</button></div>`; };
+let edGradeSel = null;
+async function doEdit(){
+  const d = curDev.device;
+  const priceTxt = ($('edPrice')||{}).value || '';
+  const body = {
+    sale_price: priceTxt.trim() === '' ? null : toNum(priceTxt),
+    battery: ($('edBatt')||{}).value === '' ? null : toNum($('edBatt').value),
+    repair_cost: toNum(($('edRep')||{}).value || '0'),
+    notes: ($('edNotes')||{}).value || '',
+  };
+  if(edGradeSel) body.grade = edGradeSel;
+  if((body.sale_price !== null && isNaN(body.sale_price)) || isNaN(body.repair_cost) || (body.battery !== null && isNaN(body.battery))){ toast('Valeur numérique invalide', true); return; }
+  await act('btnEd', async () => { await api.patch(`/api/devices/${d.id}`, body); edGradeSel = null; closeSheet(); toast('Fiche mise à jour'); refreshDevice(); });
+}
+
+SHEETS.sav = () => `<h3>Ouvrir un retour SAV</h3>
+  <div class="field"><label>Panne ou motif du retour</label><textarea id="svReason" placeholder="Écran qui scintille, batterie qui chute…"></textarea></div>
+  <div class="btn-row"><button class="btn btn-s" onclick="closeSheet()">Annuler</button><button class="btn btn-p" id="btnSv" onclick="doSav()">Ouvrir le SAV</button></div>`;
+async function doSav(){
+  const reason = ($('svReason')||{}).value || '';
+  if(!reason.trim()){ toast('Décris la panne', true); return; }
+  const id = curDev?.device?.id || savDeviceId;
+  await act('btnSv', async () => {
+    const r = await api.post(`/api/devices/${id}/sav`, { reason });
+    closeSheet(); toast(r.covered ? 'SAV ouvert — sous garantie' : 'SAV ouvert — hors garantie');
+    if(cur === 'warranty') renderWarranty(); else openDevice(id);
+  });
+}
+let savDeviceId = null;
+
+SHEETS.savclose = () => `<h3>Clôturer le SAV</h3>
+  <div class="field"><label>Coût de la réparation (DT)</label><input id="scCost" inputmode="decimal" placeholder="0"></div>
+  <div class="field"><label>Note</label><textarea id="scNote" placeholder="Écran remplacé, batterie neuve…"></textarea></div>
+  <div class="btn-row"><button class="btn btn-s" onclick="closeSheet()">Annuler</button><button class="btn btn-p" id="btnSc" onclick="doSavClose()">Rendre au client</button></div>`;
+async function doSavClose(){
+  const cost = toNum(($('scCost')||{}).value || '0');
+  if(isNaN(cost) || cost < 0){ toast('Coût invalide', true); return; }
+  await act('btnSc', async () => {
+    await api.post(`/api/devices/${curDev.device.id}/sav/close`, { repair_cost: cost, note: ($('scNote')||{}).value || '' });
+    closeSheet(); toast('SAV clôturé'); refreshDevice();
+  });
 }
 
 /* ========================================================
-   ACQUISITION
+   ENTRÉE DE STOCK
    ======================================================== */
-function startAcq(){ closeSheet(); acqStep=1; acqData={imei:'',brand:'',model:'',color:'',storage:'128 Go',grade:'A',batt:'',src:'particulier',checks:{ecran:1,tactile:1,faceid:1,cam:1,charge:1,son:0},sig:false,seller_name:'',seller_phone:'',id_type:'cin',id_number:'',supplier_name:'',invoice_ref:'',buy_price:'',sell_price:'',warranty_months:3,pdv_id:pdvId}; go('acq'); }
+const ACQ0 = () => ({ imei:'', brand:'', model:'', color:'', storage:'128 Go', grade:'A', batt:'', is_new:false,
+  src:'reprise', checks:{ecran:0,tactile:0,faceid:0,cam:0,charge:0,son:0}, icloud:'ok', sig:false,
+  seller_name:'', seller_phone:'', id_type:'cin', id_number:'', supplier_name:'', invoice_ref:'',
+  buy_price:'', sell_price:'', warranty_months:3, pdv_id:'', direct:true });
+let acqData = ACQ0();
+
+function startAcq(){
+  closeSheet(); acqStep = 1; acqData = ACQ0(); acqData.pdv_id = pdvId;
+  go('acq');
+}
+const CHECKS = [["ecran","Écran sans rayure"],["tactile","Tactile OK"],["faceid","Face ID / capteur"],["cam","Caméras"],["charge","Charge OK"],["son","Son OK"]];
+const allChecks = () => CHECKS.every(c => acqData.checks[c[0]]);
+
+function acqImeiInput(el){
+  acqData.imei = digits(el.value);
+  const h = $('imeiHint');
+  if(h) h.textContent = acqData.imei.length === 15 ? 'IMEI complet ✓' : `${acqData.imei.length}/15 chiffres`;
+}
 
 function renderAcq(){
-  [1,2,3].forEach(i=>$('ast'+i).classList.toggle('on',i<=acqStep));
-  let h='';
-  if(acqStep===1){
-    h=`<div class="pad"><h1>Quel appareil ?</h1><p class="sub">Étape 1 sur 3 — identification</p></div>
-    <div class="field"><label>IMEI</label>
+  [1,2,3].forEach(i => $('ast'+i).classList.toggle('on', i <= acqStep));
+  let h = '';
+  if(acqStep === 1){
+    h = `<div class="pad"><h1>Quel appareil ?</h1><p class="sub">Étape 1 sur 3 — identification</p></div>
+    <div class="field"><label>IMEI (*#06# sur l'appareil)</label>
       <div style="display:flex;gap:8px">
-        <input class="mono" id="acqImei" value="${acqData.imei}" placeholder="15 chiffres" inputmode="numeric" oninput="acqData.imei=this.value">
-        <button class="scan" style="background:var(--ink)" onclick="openSheet('scan')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10"/></svg></button>
-      </div></div>
-    <div class="field"><label>Marque</label><input id="acqBrand" value="${acqData.brand}" placeholder="Apple, Samsung…" oninput="acqData.brand=this.value"></div>
-    <div class="field"><label>Modèle</label><input id="acqModel" value="${acqData.model}" placeholder="iPhone 13 Pro, S22…" oninput="acqData.model=this.value"></div>
-    <div class="field"><label>Couleur</label><input id="acqColor" value="${acqData.color}" placeholder="Bleu alpin" oninput="acqData.color=this.value"></div>
+        <input class="mono" id="acqImei" value="${esc(acqData.imei)}" placeholder="15 chiffres" inputmode="numeric" autocomplete="off" oninput="acqImeiInput(this)">
+        <button class="scan" style="background:var(--ink)" onclick="openSheet('scan','acq')" aria-label="Scanner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10"/></svg></button>
+      </div><p class="hint" id="imeiHint">${acqData.imei.length === 15 ? 'IMEI complet ✓' : acqData.imei.length+'/15 chiffres'}</p></div>
+    <div class="field"><label>Marque</label><input id="acqBrand" list="brandList" value="${esc(acqData.brand)}" placeholder="Apple, Samsung…" oninput="acqData.brand=this.value">
+      <datalist id="brandList">${['Apple','Samsung','Xiaomi','Huawei','Oppo','Realme','Honor','Google','Infinix','Tecno'].map(b=>`<option value="${b}">`).join('')}</datalist></div>
+    <div class="field"><label>Modèle</label><input id="acqModel" value="${esc(acqData.model)}" placeholder="iPhone 13 Pro, S22…" oninput="acqData.model=this.value"></div>
+    <div class="field"><label>Couleur</label><input id="acqColor" value="${esc(acqData.color)}" placeholder="Bleu alpin" oninput="acqData.color=this.value"></div>
     <div class="field"><label>Stockage</label>
       <select id="acqStorage" onchange="acqData.storage=this.value">
-        ${['64 Go','128 Go','256 Go','512 Go','1 To'].map(s=>`<option ${acqData.storage===s?'selected':''}>${s}</option>`).join('')}
+        ${['32 Go','64 Go','128 Go','256 Go','512 Go','1 To'].map(s => `<option ${acqData.storage===s?'selected':''}>${s}</option>`).join('')}
       </select></div>
     <div class="field"><label>État</label>
       <div class="seg">
         <button class="${!acqData.is_new?'on':''}" onclick="acqData.is_new=false;renderAcq()">Occasion</button>
         <button class="${acqData.is_new?'on':''}" onclick="acqData.is_new=true;renderAcq()">Neuf</button>
       </div></div>
-    <div class="btn-row"><button class="btn btn-p" onclick="if(!acqData.imei||!acqData.model){toast('IMEI et modèle requis',true);}else{acqStep=2;renderAcq();}">Continuer</button></div>`;
+    <div class="btn-row"><button class="btn btn-s" onclick="go('stock')">Annuler</button><button class="btn btn-p" onclick="acqNext1()">Continuer</button></div>`;
   }
-  if(acqStep===2){
-    const C=[["ecran","Écran sans rayure"],["tactile","Tactile OK"],["faceid","Face ID / capteur"],["cam","Caméras"],["charge","Charge OK"],["son","Son OK"]];
-    h=`<div class="pad"><h1>État et tests</h1><p class="sub">Étape 2 sur 3</p></div>
-    <div class="field"><label>Santé de la batterie (%)</label><input id="acqBatt" value="${acqData.batt}" inputmode="numeric" placeholder="89" oninput="acqData.batt=this.value"></div>
+  if(acqStep === 2){
+    h = `<div class="pad"><h1>État et tests</h1><p class="sub">Étape 2 sur 3 — coche ce qui fonctionne</p></div>
+    ${acqData.is_new ? '' : `<div class="field"><label>Santé de la batterie (%)</label><input id="acqBatt" value="${esc(acqData.batt)}" inputmode="numeric" placeholder="89" oninput="acqData.batt=this.value"></div>
     <div class="field"><label>Grade</label>
-      <div class="seg">
-        ${['A','B','C'].map(g=>`<button class="${acqData.grade===g?'on':''}" onclick="acqData.grade='${g}';renderAcq()">${g}</button>`).join('')}
-      </div></div>
+      <div class="seg">${['A','B','C'].map(g => `<button class="${acqData.grade===g?'on':''}" onclick="acqData.grade='${g}';renderAcq()">${g}</button>`).join('')}</div></div>
     <div class="pad"><h2>Contrôle</h2></div>
-    <div class="list">${C.map(c=>`<div class="check ${acqData.checks[c[0]]?'ok':''}" onclick="acqData.checks['${c[0]}']=acqData.checks['${c[0]}']?0:1;renderAcq()"><div class="box"></div>${c[1]}</div>`).join('')}</div>
-    <div class="pad"><h2>iCloud / Verrouillage</h2></div>
+    <div class="list">${CHECKS.map(c => `<div class="check ${acqData.checks[c[0]]?'ok':''}" onclick="acqData.checks['${c[0]}']=acqData.checks['${c[0]}']?0:1;renderAcq()"><div class="box"></div>${c[1]}</div>`).join('')}</div>`}
+    <div class="pad"><h2>iCloud / verrouillage</h2></div>
     <div class="field"><label>Statut iCloud</label>
       <div class="seg">
         <button class="${acqData.icloud!=='bloque'?'on':''}" onclick="acqData.icloud='ok';renderAcq()">Libre ✓</button>
         <button class="${acqData.icloud==='bloque'?'on':''}" onclick="acqData.icloud='bloque';renderAcq()">Bloqué ⚠</button>
-      </div></div>
-    <div class="btn-row"><button class="btn btn-s" onclick="acqStep=1;renderAcq()">Retour</button><button class="btn btn-p" onclick="acqStep=3;renderAcq()">Continuer</button></div>`;
+      </div>${acqData.icloud==='bloque'?'<p class="hint" style="color:var(--clay)">Appareil non vendable tant que le compte n\'est pas libéré. Ne règle pas le vendeur.</p>':''}</div>
+    <div class="btn-row"><button class="btn btn-s" onclick="acqStep=1;renderAcq()">Retour</button><button class="btn btn-p" onclick="acqNext2()">Continuer</button></div>`;
   }
-  if(acqStep===3){
-    const part = acqData.src==='particulier';
-    h=`<div class="pad"><h1>Provenance et prix</h1><p class="sub">Étape 3 sur 3</p></div>
+  if(acqStep === 3){
+    const rep = acqData.src === 'reprise';
+    const multi = (ME?.pdvs||[]).length > 1;
+    h = `<div class="pad"><h1>Provenance et prix</h1><p class="sub">Étape 3 sur 3</p></div>
     <div class="field"><div class="seg">
-      <button class="${part?'on':''}" onclick="acqData.src='particulier';renderAcq()">Reprise particulier</button>
-      <button class="${part?'':'on'}" onclick="acqData.src='fournisseur';renderAcq()">Fournisseur</button>
+      <button class="${rep?'on':''}" onclick="acqData.src='reprise';renderAcq()">Reprise particulier</button>
+      <button class="${rep?'':'on'}" onclick="acqData.src='fournisseur';renderAcq()">Fournisseur</button>
     </div></div>`;
-    if(part){
-      h+=`<div class="field"><label>Nom du vendeur</label><input id="acqSelName" value="${acqData.seller_name}" placeholder="Mehdi Chaouch" oninput="acqData.seller_name=this.value"></div>
-      <div class="field"><label>Téléphone</label><input id="acqSelPhone" inputmode="tel" value="${acqData.seller_phone}" placeholder="20 000 000" oninput="acqData.seller_phone=this.value"></div>
+    if(rep){
+      h += `<div class="field"><label>Nom du vendeur</label><input id="acqSelName" value="${esc(acqData.seller_name)}" placeholder="Mehdi Chaouch" oninput="acqData.seller_name=this.value"></div>
+      <div class="field"><label>Téléphone</label><input id="acqSelPhone" inputmode="tel" value="${esc(acqData.seller_phone)}" placeholder="20 000 000" oninput="acqData.seller_phone=this.value"></div>
       <div class="field"><label>Type de pièce</label>
         <div class="seg">
           <button class="${acqData.id_type==='cin'?'on':''}" onclick="acqData.id_type='cin';renderAcq()">CIN</button>
           <button class="${acqData.id_type==='passeport'?'on':''}" onclick="acqData.id_type='passeport';renderAcq()">Passeport</button>
         </div></div>
-      <div class="field"><label>Numéro</label><input class="mono" id="acqIdNum" value="${acqData.id_number}" inputmode="numeric" placeholder="09876543" oninput="acqData.id_number=this.value">
-        <p class="hint">Le numéro suffit. Aucune photo n'est conservée.</p></div>
-      <div class="pad"><h2>Signature</h2></div>
-      <div class="sig ${acqData.sig?'done':''}" onclick="acqData.sig=true;renderAcq()">${acqData.sig?'✓ Signé — '+acqData.seller_name:'Faire signer ici'}</div>`;
+      <div class="field"><label>Numéro</label><input class="mono" id="acqIdNum" value="${esc(acqData.id_number)}" ${acqData.id_type==='cin'?'inputmode="numeric"':''} placeholder="${acqData.id_type==='cin'?'8 chiffres':'N° de passeport'}" oninput="acqData.id_number=this.value">
+        <p class="hint">Le numéro suffit. Aucune photo de la pièce n'est conservée.</p></div>
+      <div class="pad"><h2>Attestation du vendeur</h2></div>
+      <div class="sig ${acqData.sig?'done':''}" onclick="acqData.sig=!acqData.sig;renderAcq()">${acqData.sig?'✓ Le vendeur atteste être propriétaire — '+esc(acqData.seller_name||''):'Touche ici : le vendeur atteste être le propriétaire de l\'appareil'}</div>`;
     } else {
-      h+=`<div class="field"><label>Fournisseur</label><input id="acqSupp" value="${acqData.supplier_name}" placeholder="Import Plus" oninput="acqData.supplier_name=this.value"></div>
-      <div class="field"><label>N° de facture</label><input id="acqInv" value="${acqData.invoice_ref}" placeholder="FA-2026-0418" oninput="acqData.invoice_ref=this.value"></div>`;
+      h += `<div class="field"><label>Fournisseur</label><input id="acqSupp" value="${esc(acqData.supplier_name)}" placeholder="Import Plus" oninput="acqData.supplier_name=this.value"></div>
+      <div class="field"><label>N° de facture</label><input id="acqInv" value="${esc(acqData.invoice_ref)}" placeholder="FA-2026-0418" oninput="acqData.invoice_ref=this.value"></div>`;
     }
-    h+=`<div class="field" style="margin-top:14px"><label>Prix d'achat (DT)</label><input id="acqBuyP" inputmode="decimal" value="${acqData.buy_price}" placeholder="1750" oninput="acqData.buy_price=this.value"></div>
-    <div class="field"><label>Prix de vente conseillé (DT)</label><input id="acqSellP" inputmode="decimal" value="${acqData.sell_price}" placeholder="2290" oninput="acqData.sell_price=this.value"></div>
+    h += `<div class="field" style="margin-top:14px"><label>Prix d'achat (DT)</label><input id="acqBuyP" inputmode="decimal" value="${esc(acqData.buy_price)}" placeholder="1750" oninput="acqData.buy_price=this.value"></div>
+    <div class="field"><label>Prix de vente conseillé (DT)</label><input id="acqSellP" inputmode="decimal" value="${esc(acqData.sell_price)}" placeholder="2290" oninput="acqData.sell_price=this.value"></div>
     <div class="field"><label>Garantie à la revente</label>
-      <div class="seg">
-        ${[3,6,12].map(m=>`<button class="${acqData.warranty_months===m?'on':''}" onclick="acqData.warranty_months=${m};renderAcq()">${m} mois</button>`).join('')}
-      </div></div>
-    <div class="btn-row"><button class="btn btn-s" onclick="acqStep=2;renderAcq()">Retour</button><button class="btn btn-p" id="btnFinAcq" onclick="finishAcq()">Enregistrer</button></div>`;
+      <div class="seg">${[3,6,12].map(m => `<button class="${acqData.warranty_months===m?'on':''}" onclick="acqData.warranty_months=${m};renderAcq()">${m} mois</button>`).join('')}</div></div>
+    ${multi ? `<div class="field"><label>Point de vente</label><select id="acqPdv" onchange="acqData.pdv_id=this.value">${ME.pdvs.map(p => `<option value="${p.id}" ${String(acqData.pdv_id)===String(p.id)?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>` : ''}`;
+    if(canDo('stock') && !acqData.is_new && acqData.icloud !== 'bloque'){
+      h += `<div class="list" style="margin-bottom:12px"><div class="check ${acqData.direct?'ok':''}" onclick="acqData.direct=!acqData.direct;renderAcq()"><div class="box"></div>Test validé : mettre en vente tout de suite<small>${allChecks()?'':'tests incomplets'}</small></div></div>`;
+    } else if(!canDo('stock') && !acqData.is_new){
+      h += `<div class="alert warn" style="margin-bottom:12px">${ICON_CLOCK}<div><b>Validation requise</b>Un responsable devra valider cette entrée avant la vente.</div></div>`;
+    }
+    h += `<div class="btn-row"><button class="btn btn-s" onclick="acqStep=2;renderAcq()">Retour</button><button class="btn btn-p" id="btnFinAcq" onclick="finishAcq()">Enregistrer</button></div>`;
   }
-  $('acqBody').innerHTML=h;
+  $('acqBody').innerHTML = h;
+}
+
+function acqNext1(){
+  acqData.imei = digits(acqData.imei);
+  if(acqData.imei.length !== 15){ toast('L\'IMEI doit faire 15 chiffres (' + acqData.imei.length + ' saisis)', true); return; }
+  if(!acqData.brand.trim() || !acqData.model.trim()){ toast('Marque et modèle requis', true); return; }
+  if(acqData.is_new) acqStep = 3; else acqStep = 2;
+  renderAcq();
+}
+function acqNext2(){
+  if(acqData.batt !== '' && !(toNum(acqData.batt) >= 0 && toNum(acqData.batt) <= 100)){ toast('Batterie : un pourcentage entre 0 et 100', true); return; }
+  acqStep = 3; renderAcq();
 }
 
 async function finishAcq(){
-  const btn=$('btnFinAcq'); if(btn) btn.disabled=true;
-  try {
-    const payload = {
-      imei: acqData.imei,
-      brand: acqData.brand,
-      model: acqData.model,
-      color: acqData.color,
-      storage: acqData.storage,
-      grade: acqData.grade,
-      battery_health: Number(acqData.batt)||null,
-      is_new: !!acqData.is_new,
-      icloud_status: acqData.icloud||'ok',
-      source_type: acqData.src,
-      seller_name: acqData.seller_name||undefined,
-      seller_phone: acqData.seller_phone||undefined,
-      id_type: acqData.id_type||undefined,
-      id_number: acqData.id_number||undefined,
-      supplier_name: acqData.supplier_name||undefined,
-      invoice_ref: acqData.invoice_ref||undefined,
-      buy_price: Number(acqData.buy_price)||undefined,
-      sell_price: Number(acqData.sell_price)||undefined,
-      warranty_months: acqData.warranty_months,
-      pdv_id: acqData.pdv_id||pdvId||undefined,
-      checks: acqData.checks,
-      signed: acqData.sig,
-    };
-    await api.post('/api/devices', payload);
-    go('stock');
-    toast(canDo('stock')?'Appareil ajouté au stock':'Entrée envoyée pour validation');
-  } catch(e){
-    toast(e.message,true);
-    if(btn) btn.disabled=false;
+  const d = acqData, rep = d.src === 'reprise';
+  const buy = d.buy_price === '' ? 0 : toNum(d.buy_price);
+  const sell = d.sell_price === '' ? null : toNum(d.sell_price);
+  if(isNaN(buy) || buy < 0 || (sell !== null && (isNaN(sell) || sell < 0))){ toast('Prix invalide', true); return; }
+  if(rep){
+    if(!d.seller_name.trim()){ toast('Nom du vendeur requis', true); return; }
+    const num = d.id_number.replace(/\s/g,'');
+    if(d.id_type === 'cin' && !/^\d{8}$/.test(num)){ toast('Un numéro de CIN compte 8 chiffres', true); return; }
+    if(d.id_type === 'passeport' && !/^[A-Za-z0-9]{6,12}$/.test(num)){ toast('Numéro de passeport invalide', true); return; }
+    if(!d.sig){ toast('Le vendeur doit attester être propriétaire', true); return; }
   }
+  const direct = canDo('stock') && d.direct && !d.is_new && d.icloud !== 'bloque' && allChecks() && sell > 0;
+  if(canDo('stock') && d.direct && !d.is_new && d.icloud !== 'bloque' && !direct)
+    toast('Test incomplet ou prix de vente absent : l\'appareil ira dans « À tester »');
+  await act('btnFinAcq', async () => {
+    const res = await api.post('/api/devices', {
+      imei: d.imei, brand: d.brand, model: d.model, color: d.color, capacity: d.storage,
+      grade: d.is_new ? null : d.grade, battery: d.is_new || d.batt === '' ? null : toNum(d.batt), is_new: d.is_new,
+      icloud_locked: d.icloud === 'bloque', source_type: d.src,
+      seller: rep ? { name: d.seller_name, phone: d.seller_phone, id_doc_type: d.id_type, id_doc_num: d.id_number } : undefined,
+      supplier: !rep ? { name: d.supplier_name } : undefined, invoice_ref: !rep ? d.invoice_ref : undefined,
+      purchase_price: buy, sale_price: sell, warranty_months: d.warranty_months,
+      pdv_id: d.pdv_id || pdvId || undefined, checks: d.is_new ? undefined : d.checks, signed: rep ? d.sig : undefined,
+      validated: direct,
+    });
+    $('stockSearch').value = '';
+    stockFilter = res.status === 'bloque' ? 'bloque' : (res.status === 'test' ? 'test' : 'stock');
+    go('stock');
+    toast(res.status === 'stock' ? 'Appareil ajouté — en vente'
+        : res.status === 'bloque' ? 'Appareil enregistré — iCloud bloqué'
+        : canDo('stock') ? 'Appareil ajouté — à tester' : 'Entrée envoyée pour validation');
+  });
 }
 
 /* ========================================================
    VENTE
    ======================================================== */
-function startSale(){ closeSheet(); saleStep=1; saleData={client_name:'',client_phone:'',warranty_months:3,price:'',discount:0,payment:'especes'}; go('sale'); }
+let saleData = { client_name:'', client_phone:'', warranty_months:3, price:'', discount:'', payment:'especes', ap_phone:'', ap_pin:'' };
+let saleDev = null;
+
+function startSale(keep){
+  closeSheet(); saleStep = keep ? 1 : 0; saleResult = null; saleDev = null;
+  if(!keep) saleDevId = null;
+  saleData = { client_name:'', client_phone:'', warranty_months:3, price:'', discount:'', payment:'especes', ap_phone:'', ap_pin:'' };
+  go('sale');
+}
 
 async function renderSale(){
-  [1,2].forEach(i=>$('vst'+i).classList.toggle('on',i<=saleStep));
-  let h='';
-  if(!saleDevId){
-    h=`<div class="pad"><h1>Vendre</h1><p class="sub">Choisis d'abord l'appareil depuis le stock.</p></div>
-    <div class="btn-row"><button class="btn btn-p" onclick="stockFilter='stock';go('stock')">Voir le stock</button></div>`;
-    $('saleBody').innerHTML=h; return;
+  $('vst1').classList.toggle('on', true);
+  $('vst2').classList.toggle('on', saleStep >= 2);
+  if(!saleDevId || saleStep === 0){
+    saleStep = 0;
+    $('saleBody').innerHTML = `<div class="pad"><h1>Vendre</h1><p class="sub">Choisis l'appareil vendu.</p></div>
+      <div class="search" style="margin-top:0"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="salePick" class="mono" placeholder="IMEI ou modèle" oninput="debounce('pick',loadSalePicker,250)" autocomplete="off">
+        <button class="chip" onclick="openSheet('scan','sale')" style="border:0;padding:4px 6px">Scan</button></div>
+      <div class="list" id="salePickList"><div class="empty"><span class="spin dark"></span></div></div>`;
+    loadSalePicker();
+    return;
   }
-  if(saleStep===1){
-    let devLine='';
+  if(saleStep === 1){
+    $('saleBody').innerHTML = '<div class="empty"><span class="spin dark"></span></div>';
     try {
-      const d=(await api.get('/api/devices/'+saleDevId)).device||(await api.get('/api/devices/'+saleDevId));
-      devLine=`<div class="card" style="margin-top:4px"><div class="card-h">Appareil<button class="chip" onclick="saleDevId=null;renderSale()">Changer</button></div>
-        <dl class="kv"><dt>${d.brand||''} ${d.model||''} ${d.storage||''}</dt><dd>${d.sell_price?dt(d.sell_price):'—'}</dd></dl>
-        <dl class="kv"><dt>IMEI</dt><dd class="mono">${d.imei||'—'}</dd></dl>
-        <dl class="kv"><dt>Grade / batterie</dt><dd>${d.grade||'?'} · ${d.battery_health||'?'} %</dd></dl>
-      </div>`;
-      if(!saleData.price) saleData.price = d.sell_price||'';
-    } catch(e){}
-    h=`<div class="pad"><h1>Vendre</h1><p class="sub">Étape 1 sur 2 — appareil et client</p></div>
-    ${devLine}
-    <div class="field" style="margin-top:14px"><label>Téléphone du client</label><input id="salePhone" inputmode="tel" value="${saleData.client_phone}" placeholder="22 000 000" oninput="saleData.client_phone=this.value"></div>
-    <div class="field"><label>Nom du client</label><input id="saleName" value="${saleData.client_name}" placeholder="Karim Trabelsi" oninput="saleData.client_name=this.value"></div>
-    <div class="btn-row"><button class="btn btn-p" onclick="saleStep=2;renderSale()">Continuer</button></div>`;
-  } else {
-    h=`<div class="pad"><h1>Paiement et garantie</h1><p class="sub">Étape 2 sur 2</p></div>
-    <div class="field"><label>Garantie</label>
-      <div class="seg">${[3,6,12].map(m=>`<button class="${saleData.warranty_months===m?'on':''}" onclick="saleData.warranty_months=${m};renderSale()">${m} mois</button>`).join('')}</div></div>
-    <div class="field"><label>Prix de vente (DT)</label><input id="salePriceI" inputmode="decimal" value="${saleData.price}" placeholder="2290" oninput="saleData.price=this.value"></div>
-    <div class="field"><label>Remise (DT)</label><input id="saleDiscI" inputmode="decimal" value="${saleData.discount||0}" placeholder="0" oninput="saleData.discount=Number(this.value)||0"></div>
-    <div class="field"><label>Mode de paiement</label>
-      <div class="seg">${[['especes','Espèces'],['d17','D17'],['carte','Carte']].map(([v,l])=>`<button class="${saleData.payment===v?'on':''}" onclick="saleData.payment='${v}';renderSale()">${l}</button>`).join('')}</div></div>
-    <div class="btn-row"><button class="btn btn-s" onclick="saleStep=1;renderSale()">Retour</button><button class="btn btn-p" id="btnFinSale" onclick="finishSale()">Encaisser</button></div>`;
+      const res = await api.get('/api/devices/' + saleDevId);
+      saleDev = res.device;
+      if(!['stock','reserve'].includes(saleDev.status)){ toast('Cet appareil n\'est pas vendable (' + (ST[saleDev.status]?.l || saleDev.status) + ')', true); saleDevId = null; saleStep = 0; renderSale(); return; }
+      const r = [...(res.events||[])].reverse().find(e => e.type === 'reservation');
+      if(saleDev.status === 'reserve' && r?.data && !r.data.cancelled){
+        if(!saleData.client_name) saleData.client_name = r.data.customer_name || '';
+        if(!saleData.client_phone) saleData.client_phone = r.data.customer_phone || '';
+      }
+      if(saleData.price === '') saleData.price = saleDev.sale_price ?? '';
+      saleData.warranty_months = saleData.warranty_months || saleDev.warranty_months || 3;
+      $('saleBody').innerHTML = `<div class="pad"><h1>Vendre</h1><p class="sub">Étape 1 sur 2 — appareil et client</p></div>
+        <div class="card" style="margin-top:4px"><div class="card-h">Appareil<button class="chip" onclick="saleDevId=null;saleStep=0;renderSale()">Changer</button></div>
+          <dl class="kv"><dt>${esc(saleDev.brand)} ${esc(saleDev.model)} ${esc(saleDev.capacity||'')}</dt><dd>${saleDev.sale_price!=null?dt(saleDev.sale_price):'—'}</dd></dl>
+          <dl class="kv"><dt>IMEI</dt><dd class="mono">${esc(saleDev.imei)}</dd></dl>
+          <dl class="kv"><dt>État</dt><dd>${saleDev.is_new?'Neuf':'Grade '+esc(saleDev.grade||'?')} · ${saleDev.battery!=null?saleDev.battery+' %':'?'}</dd></dl>
+        </div>
+        <div class="field" style="margin-top:14px"><label>Téléphone du client</label><input id="salePhone" inputmode="tel" value="${esc(saleData.client_phone)}" placeholder="22 000 000" oninput="saleData.client_phone=this.value"></div>
+        <div class="field"><label>Nom du client</label><input id="saleName" value="${esc(saleData.client_name)}" placeholder="Karim Trabelsi" oninput="saleData.client_name=this.value"></div>
+        <p class="note" style="margin:-4px 0 0">Le numéro sert à retrouver la garantie du client.</p>
+        <div class="btn-row"><button class="btn btn-s" onclick="go('stock')">Annuler</button><button class="btn btn-p" onclick="saleNext1()">Continuer</button></div>`;
+    } catch(e){ if(TOKEN) $('saleBody').innerHTML = `<div class="empty">${esc(e.message)}</div><div class="btn-row"><button class="btn btn-s" onclick="saleDevId=null;saleStep=0;renderSale()">Retour</button></div>`; }
+    return;
   }
-  $('saleBody').innerHTML=h;
+  if(saleStep === 2){
+    const needAp = toNum(saleData.discount) > 200 && !canDo('gerant');
+    $('saleBody').innerHTML = `<div class="pad"><h1>Paiement et garantie</h1><p class="sub">Étape 2 sur 2</p></div>
+      <div class="field"><label>Garantie</label>
+        <div class="seg">${[3,6,12].map(m => `<button class="${saleData.warranty_months===m?'on':''}" onclick="saleData.warranty_months=${m};renderSale()">${m} mois</button>`).join('')}</div></div>
+      <div class="field"><label>Prix de vente (DT)</label><input id="salePriceI" inputmode="decimal" value="${esc(saleData.price)}" placeholder="2290" oninput="saleData.price=this.value;saleTotal()"></div>
+      <div class="field"><label>Remise (DT)</label><input id="saleDiscI" inputmode="decimal" value="${esc(saleData.discount)}" placeholder="0" oninput="saleData.discount=this.value;saleTotal();saleApCheck()">
+        <p class="hint">${canDo('gerant')?'Tu peux accorder toute remise.':'Au-delà de 200 DT, un gérant valide avec son code.'}</p></div>
+      <div id="saleAp">${needAp ? saleApHTML() : ''}</div>
+      <div class="field"><label>Mode de paiement</label>
+        <div class="seg">${[['especes','Espèces'],['d17','D17'],['carte','Carte']].map(([v,l]) => `<button class="${saleData.payment===v?'on':''}" onclick="saleData.payment='${v}';renderSale()">${l}</button>`).join('')}</div></div>
+      <div class="card" style="margin-top:2px"><dl class="kv"><dt>Total à encaisser</dt><dd id="saleTot" style="font-size:18px;font-weight:700">—</dd></dl></div>
+      <div class="btn-row"><button class="btn btn-s" onclick="saleStep=1;renderSale()">Retour</button><button class="btn btn-p" id="btnFinSale" onclick="finishSale()">Encaisser</button></div>`;
+    saleTotal();
+    return;
+  }
+  if(saleStep === 3) renderReceipt();
+}
+
+const saleApHTML = () => `<div class="alert warn" style="margin-bottom:10px">${ICON_WARN}<div><b>Validation du gérant</b>Le gérant ou le propriétaire saisit son numéro et son code.</div></div>
+  <div class="field"><label>Numéro du gérant</label><input id="apPhone" inputmode="tel" value="${esc(saleData.ap_phone)}" oninput="saleData.ap_phone=this.value"></div>
+  <div class="field"><label>Code du gérant</label><input id="apPin" type="password" inputmode="numeric" maxlength="4" value="${esc(saleData.ap_pin)}" oninput="saleData.ap_pin=this.value"></div>`;
+function saleApCheck(){
+  const need = toNum(saleData.discount) > 200 && !canDo('gerant');
+  const box = $('saleAp'); if(!box) return;
+  const has = !!box.firstElementChild;
+  if(need && !has) box.innerHTML = saleApHTML();
+  if(!need && has) box.innerHTML = '';
+}
+function saleTotal(){
+  const p = toNum(saleData.price), d = saleData.discount === '' ? 0 : toNum(saleData.discount);
+  const el = $('saleTot'); if(!el) return;
+  el.textContent = (isNaN(p) || isNaN(d)) ? '—' : dt(Math.max(0, p - d));
+}
+
+async function loadSalePicker(){
+  const box = $('salePickList'); if(!box) return;
+  const q = ($('salePick')||{}).value || '';
+  try {
+    const [a, b] = await Promise.all([
+      api.get('/api/devices?status=stock' + (q ? '&q=' + encodeURIComponent(q) : '')),
+      api.get('/api/devices?status=reserve' + (q ? '&q=' + encodeURIComponent(q) : '')),
+    ]);
+    const list = [...b, ...a];
+    box.innerHTML = list.length ? list.map(d => rowHTML(d).replace(/onclick="openDevice\((\d+)\)"/, 'onclick="pickSaleDev($1)"')).join('')
+      : '<div class="empty">Aucun appareil en vente ne correspond.</div>';
+  } catch(e){ if(TOKEN) box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function pickSaleDev(id){ saleDevId = id; saleStep = 1; saleData.price = ''; renderSale(); }
+
+function saleNext1(){
+  if(!saleData.client_name.trim() && digits(saleData.client_phone).length < 8){ toast('Indique le téléphone (8 chiffres) ou le nom du client', true); return; }
+  saleStep = 2; renderSale();
 }
 
 async function finishSale(){
-  const btn=$('btnFinSale'); if(btn) btn.disabled=true;
-  try {
-    await api.post('/api/sales',{
-      device_id: saleDevId,
-      client_name: saleData.client_name,
-      client_phone: saleData.client_phone,
-      warranty_months: saleData.warranty_months,
-      price: Number(saleData.price),
-      discount: saleData.discount||0,
-      payment_method: saleData.payment,
-      pdv_id: pdvId||undefined,
+  const price = toNum(saleData.price), disc = saleData.discount === '' ? 0 : toNum(saleData.discount);
+  if(isNaN(price) || price <= 0){ toast('Indique le prix de vente', true); return; }
+  if(isNaN(disc) || disc < 0 || disc > price){ toast('Remise invalide', true); return; }
+  const needAp = disc > 200 && !canDo('gerant');
+  if(needAp && (digits(saleData.ap_phone).length < 8 || digits(saleData.ap_pin).length !== 4)){ toast('Numéro et code du gérant requis', true); return; }
+  await act('btnFinSale', async () => {
+    const r = await api.post('/api/sales', {
+      device_id: saleDevId, price, discount: disc, warranty_months: saleData.warranty_months,
+      payment_method: saleData.payment, pdv_id: pdvId || undefined,
+      customer: { name: saleData.client_name, phone: saleData.client_phone },
+      approval: needAp ? { phone: saleData.ap_phone, pin: saleData.ap_pin } : undefined,
     });
-    saleDevId=null;
-    go('home');
+    saleResult = Object.assign({}, r, { dev: saleDev, client_name: saleData.client_name, client_phone: saleData.client_phone,
+      payment: saleData.payment, at: new Date(), by: ME?.name });
+    saleStep = 3; renderSale();
     toast('Vente enregistrée — bon de garantie créé');
-  } catch(e){
-    toast(e.message,true);
-    if(btn) btn.disabled=false;
-  }
+  });
+}
+
+/* ---------- bon de garantie ---------- */
+function receiptLines(){
+  const r = saleResult, t = ME?.tenant || {};
+  return {
+    title: t.name || 'Stock Occasion', sub: [t.city, t.phone ? phoneFmt(t.phone) : ''].filter(Boolean).join(' · '),
+    rows: [
+      ['Date', r.at.toLocaleDateString('fr-FR')],
+      ['Appareil', `${r.dev.brand} ${r.dev.model} ${r.dev.capacity||''}`.trim()],
+      ['IMEI', r.dev.imei],
+      ['Client', [r.client_name, r.client_phone ? phoneFmt(r.client_phone) : ''].filter(Boolean).join(' · ')],
+      ['Prix', dt(r.price)],
+      ...(r.discount ? [['Remise', '− ' + dt(r.discount)]] : []),
+      ['Paiement', PAYM[r.payment] || r.payment],
+      ['Garantie', `${r.warranty_months} mois — jusqu'au ${fmtDate(r.warranty_end)}`],
+      ['Vendeur', r.by || ''],
+    ],
+    total: dt(r.net),
+  };
+}
+function renderReceipt(){
+  const L = receiptLines();
+  $('saleBody').innerHTML = `<div class="pad"><h1>Vente enregistrée ✓</h1><p class="sub">Bon de garantie prêt à remettre au client.</p></div>
+    <div class="rcpt" id="receipt"><h2>${esc(L.title)}</h2><div class="small">${esc(L.sub)}</div><hr>
+      ${L.rows.map(([a,b]) => `<div class="rl"><span>${esc(a)}</span><span style="text-align:right;${a==='IMEI'?"font-family:'DM Mono',monospace;font-size:13px":''}">${esc(b)}</span></div>`).join('')}
+      <hr><div class="rl tot"><span>Total payé</span><span>${esc(L.total)}</span></div>
+      <hr><div class="small">Garantie limitée aux pannes non causées par le client (choc, liquide, ouverture). Présenter ce bon pour tout retour.</div></div>
+    <div class="btn-row noprint"><button class="btn btn-s" onclick="shareReceipt()">Partager</button><button class="btn btn-s" onclick="printReceipt()">Imprimer</button></div>
+    <div class="btn-row noprint" style="margin-top:0"><button class="btn btn-p" onclick="saleDevId=null;saleResult=null;go('home')">Terminer</button></div>`;
+}
+function receiptText(){
+  const L = receiptLines();
+  return `${L.title}${L.sub?'\n'+L.sub:''}\n\n` + L.rows.map(([a,b]) => `${a} : ${b}`).join('\n') + `\n\nTotal payé : ${L.total}`;
+}
+async function shareReceipt(){
+  const text = receiptText();
+  try {
+    if(navigator.share){ await navigator.share({ title: 'Bon de garantie', text }); return; }
+  } catch(e){ if(e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); toast('Bon copié — colle-le dans WhatsApp ou un SMS'); }
+  catch(e){ window.prompt('Copie le bon :', text); }
+}
+function printReceipt(){
+  const el = $('receipt'); if(!el) return;
+  const w = window.open('', '_blank');
+  if(!w){ window.print(); return; }
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>Bon de garantie</title>
+    <style>body{font-family:system-ui,sans-serif;max-width:380px;margin:20px auto;padding:0 16px;color:#131C26}
+    h2{margin:0 0 2px}.small{font-size:12px;color:#666}hr{border:0;border-top:1px dashed #999;margin:12px 0}
+    .rl{display:flex;justify-content:space-between;gap:12px;padding:3px 0}.rl span:first-child{color:#555}.tot{font-weight:700;font-size:16px}</style>${el.innerHTML}`);
+  w.document.close(); w.focus(); setTimeout(() => w.print(), 250);
 }
 
 /* ========================================================
-   GARANTIE
+   GARANTIE & SAV
    ======================================================== */
+let warSeq = 0;
 async function renderWarranty(){
-  const q=($('warSearch').value||'').trim();
-  let h='';
-  if(!q){
-    h=`<div class="pad"><h2>Sous garantie en ce moment</h2></div><div class="empty"><span class="spin dark"></span></div>`;
-    $('warBody').innerHTML=h;
-    try {
-      const res = await api.get('/api/devices?status=vendu');
-      const all = (res.devices||res).filter(d=>d.warranty_ends_at && new Date(d.warranty_ends_at)>new Date());
-      $('warBody').innerHTML = all.length
-        ? `<div class="pad"><h2>Sous garantie en ce moment</h2></div><div class="list">${all.map(rowHTML).join('')}</div>`
-        : `<div class="pad"><h2>Sous garantie</h2></div><div class="empty">Aucun appareil sous garantie active.</div>`;
-    } catch(e){ $('warBody').innerHTML=`<div class="empty">${e.message}</div>`; }
-    return;
-  }
-  $('warBody').innerHTML='<div class="empty"><span class="spin dark"></span></div>';
+  const q = ($('warSearch').value || '').trim();
+  const box = $('warBody');
+  const seq = ++warSeq;
+  box.innerHTML = '<div class="empty"><span class="spin dark"></span></div>';
   try {
-    const d = await api.get('/api/warranty/'+encodeURIComponent(q));
-    if(d.status==='not_found'){
-      h=`<div class="empty">Aucun appareil avec cet IMEI.</div>`;
-    } else if(d.status==='not_sold'){
-      h=`<div class="alert bad" style="margin-top:14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg><div><b>${d.model||'Appareil'} — pas encore vendu</b>Appareil ${ST[d.status]?.l||'en stock'}.</div></div>`;
-    } else {
-      const pct = Math.max(0,d.days_left/(d.warranty_months*30));
-      const circ = 2*Math.PI*32;
-      h=`<div class="card" style="margin-top:14px"><div class="card-h">Couverture</div>
-        <div class="warr"><div class="ring"><svg width="74" height="74">
-          <circle cx="37" cy="37" r="32" stroke="#E7EBEF" stroke-width="7" fill="none"/>
-          <circle cx="37" cy="37" r="32" stroke="${pct>.3?'#0F5E5C':'#B4791A'}" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${circ*(1-pct)}"/></svg>
-          <div class="ring-c"><b>${d.days_left}</b><span>jours</span></div></div>
-          <div class="warr-t"><b>${d.model||''}</b><span>${d.client_name||'Client'}<br>Vendu le ${fmtDate(d.sold_at)} · ${d.warranty_months} mois</span></div></div>
-        <div style="padding:0 14px 14px"><button class="btn btn-p" onclick="toast('Retour SAV ouvert')">Ouvrir un retour SAV</button></div></div>`;
+    if(!q){
+      const [sold, sav] = await Promise.all([api.get('/api/devices?status=vendu'), api.get('/api/devices?status=sav')]);
+      if(seq !== warSeq) return;
+      const today = new Date().toISOString().slice(0,10);
+      const under = sold.filter(d => d.warranty_end && d.warranty_end >= today).sort((a,b) => a.warranty_end.localeCompare(b.warranty_end));
+      let h = '';
+      if(sav.length) h += `<div class="pad"><h2>En SAV (${sav.length})</h2></div><div class="list">${sav.map(rowHTML).join('')}</div>`;
+      h += `<div class="pad"><h2>Sous garantie en ce moment (${under.length})</h2></div>`
+        + (under.length ? `<div class="list">${under.map(rowHTML).join('')}</div>` : '<div class="empty">Aucun appareil sous garantie active.</div>');
+      box.innerHTML = h;
+      return;
     }
-    $('warBody').innerHTML=h;
-  } catch(e){ $('warBody').innerHTML=`<div class="empty">${e.message}</div>`; }
+    if(/^[\d\s]+$/.test(q) && digits(q).length === 15){
+      try {
+        const d = await api.get('/api/warranty/' + digits(q));
+        if(seq !== warSeq) return;
+        box.innerHTML = warrantyCard(d);
+      } catch(e){
+        if(seq !== warSeq) return;
+        box.innerHTML = e.status === 404 ? '<div class="empty">Aucun appareil avec cet IMEI dans ta boutique.</div>' : `<div class="empty">${esc(e.message)}</div>`;
+      }
+      return;
+    }
+    if(q.length < 3){ box.innerHTML = '<div class="empty">Tape au moins 3 caractères.</div>'; return; }
+    const list = await api.get('/api/devices?q=' + encodeURIComponent(q));
+    if(seq !== warSeq) return;
+    box.innerHTML = list.length
+      ? `<div class="pad"><h2>${list.length} résultat(s)</h2></div><div class="list">${list.map(rowHTML).join('')}</div>`
+      : '<div class="empty">Aucun résultat.</div>';
+  } catch(e){ if(TOKEN && seq === warSeq) box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+
+function warrantyCard(d){
+  if(!d.sold){
+    return `<div class="alert bad" style="margin-top:14px">${ICON_WARN}<div><b>${esc(d.model)} — pas encore vendu</b>Statut : ${esc(ST[d.status]?.l || d.status)}.</div></div>
+      <div class="btn-row"><button class="btn btn-s" onclick="openDevice(${d.device_id})">Voir la fiche</button></div>`;
+  }
+  const pct = Math.max(0, Math.min(1, d.days_left / (d.warranty_months * 30.4)));
+  const circ = 2 * Math.PI * 32;
+  const color = !d.covered ? 'var(--clay)' : (pct > .3 ? 'var(--teal)' : 'var(--amber)');
+  return `<div class="card" style="margin-top:14px"><div class="card-h">Couverture
+      <span class="pill ${d.status==='sav'?'p-sav':(d.covered?'p-ok':'p-alert')}">${d.status==='sav'?'En SAV':(d.covered?'Sous garantie':'Expirée')}</span></div>
+    <div class="warr"><div class="ring"><svg width="74" height="74">
+      <circle cx="37" cy="37" r="32" stroke="#E7EBEF" stroke-width="7" fill="none"/>
+      <circle cx="37" cy="37" r="32" style="stroke:${color}" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${circ*(1-pct)}"/></svg>
+      <div class="ring-c"><b>${d.days_left}</b><span>jours</span></div></div>
+      <div class="warr-t"><b>${esc(d.model)}</b><span>${esc(d.client_name||'Client')}${d.client_phone?' · '+esc(phoneFmt(d.client_phone)):''}<br>Vendu le ${fmtDate(d.sold_at)} · ${d.warranty_months} mois<br>Jusqu'au ${fmtDate(d.warranty_end)}</span></div></div>
+    ${!d.covered ? `<div class="alert warn" style="margin:0 14px 10px">${ICON_WARN}<div><b>Garantie expirée</b>Un retour reste possible, hors garantie.</div></div>` : ''}
+    <div style="padding:0 14px 14px;display:flex;gap:10px">
+      <button class="btn btn-s" onclick="openDevice(${d.device_id})">Fiche</button>
+      ${d.status === 'vendu' ? `<button class="btn btn-p" onclick="savDeviceId=${d.device_id};curDev=null;openSheet('sav')">Ouvrir un SAV</button>` : ''}
+    </div></div>`;
 }
 
 /* ========================================================
    RAPPORTS (gérant+)
    ======================================================== */
+const PERIODS = [['today',"Aujourd'hui"],['week','7 jours'],['month','Ce mois'],['all','Tout']];
 async function renderReports(){
-  $('repSub').textContent='Chargement…';
-  $('repBody').innerHTML='<div class="empty"><span class="spin dark"></span></div>';
+  $('repPeriods').innerHTML = PERIODS.map(([k,l]) => `<button class="f ${repPeriod===k?'on':''}" onclick="repPeriod='${k}';renderReports()">${l}</button>`).join('');
+  const pdvs = ME?.pdvs || [];
+  $('repPdvs').innerHTML = pdvs.length > 1
+    ? [['', 'Tous les points de vente'], ...pdvs.map(p => [String(p.id), p.name])]
+        .map(([id,n]) => `<button class="f ${String(repPdv)===id?'on':''}" data-p="${esc(id)}" onclick="repPdv=this.dataset.p;renderReports()">${esc(n)}</button>`).join('') : '';
+  $('repSub').textContent = 'Chargement…';
+  $('repBody').innerHTML = '<div class="empty"><span class="spin dark"></span></div>';
   try {
-    const res = await api.get('/api/devices');
-    const all = res.devices||res;
-    const sold = all.filter(d=>d.status==='vendu');
-    const ca = sold.reduce((s,d)=>s+(Number(d.sell_price)||0),0);
-    const margin = sold.reduce((s,d)=>s+(Number(d.sell_price)||0)-(Number(d.buy_price)||0)-(Number(d.repair_cost)||0),0);
-    const inStock = all.filter(d=>['stock','reserve','test'].includes(d.status));
-    const val = inStock.reduce((s,d)=>s+(Number(d.buy_price)||0),0);
-    $('repSub').textContent=`${sold.length} ventes · tous les points de vente`;
-    $('repBody').innerHTML=`
+    const r = await api.get('/api/reports?period=' + repPeriod + (repPdv ? '&pdv_id=' + repPdv : ''));
+    const T = r.totals, S = r.stock;
+    $('repSub').textContent = `${T.count} vente(s) · ${PERIODS.find(p => p[0]===repPeriod)[1].toLowerCase()}`;
+    const maxRev = Math.max(1, ...r.by_pdv.map(x => x.revenue), ...r.by_user.map(x => x.revenue), ...r.by_model.map(x => x.revenue));
+    const group = (title, list) => list.length ? `<div class="card"><div class="card-h">${title}</div>${list.map(x => `<div style="padding:9px 14px;border-bottom:1px solid #F0F3F5">
+        <div style="display:flex;justify-content:space-between;gap:10px;font-size:14px"><b style="font-weight:600">${esc(x.label)}</b><span>${dtShort(x.revenue)} DT</span></div>
+        <div class="bar"><i style="width:${Math.max(3, Math.round(x.revenue/maxRev*100))}%"></i></div>
+        <div class="small" style="margin-top:3px">${x.count} vente(s) · marge ${dtShort(x.margin)} DT</div></div>`).join('')}</div>` : '';
+    $('repBody').innerHTML = `
     <div class="stats">
-      <div class="stat"><span class="v">${dtn(ca).replace(',000','')}</span><span class="l">CA total (DT)</span></div>
-      <div class="stat"><span class="v">${dtn(margin).replace(',000','')}</span><span class="l">Marge (DT)</span></div>
-      <div class="stat"><span class="v">${sold.length}</span><span class="l">Vendus</span></div>
+      <div class="stat"><span class="v">${dtShort(T.revenue)}</span><span class="l">CA (DT)</span></div>
+      <div class="stat"><span class="v">${dtShort(T.margin)}</span><span class="l">Marge (DT)</span></div>
+      <div class="stat"><span class="v">${T.count}</span><span class="l">Ventes</span></div>
+    </div>
+    <div class="card"><div class="card-h">Marge</div>
+      <dl class="kv"><dt>Taux de marge</dt><dd>${T.margin_rate} %</dd></dl>
+      <dl class="kv"><dt>Marge moyenne / vente</dt><dd>${dtShort(T.avg_margin)} DT</dd></dl>
+      <dl class="kv"><dt>Remises accordées</dt><dd>${dtShort(T.discounts)} DT</dd></dl>
     </div>
     <div class="card"><div class="card-h">Stock actuel</div>
-      <dl class="kv"><dt>Appareils en stock</dt><dd>${inStock.length}</dd></dl>
-      <dl class="kv"><dt>Valeur immobilisée</dt><dd>${dtn(val).replace(',000','')} DT</dd></dl>
-      <dl class="kv"><dt>Dormants (&gt;60 jours)</dt><dd>${all.filter(d=>d.status==='stock'&&d.age_days>60).length}</dd></dl>
+      <dl class="kv"><dt>Appareils (hors vendus)</dt><dd>${S.count}</dd></dl>
+      <dl class="kv"><dt>Valeur immobilisée</dt><dd>${dtShort(S.value)} DT</dd></dl>
+      <dl class="kv"><dt>En vente / à tester</dt><dd>${S.in_sale} / ${S.to_test}</dd></dl>
+      <dl class="kv"><dt>Réservés / bloqués</dt><dd>${S.reserved} / ${S.blocked}</dd></dl>
+      <dl class="kv"><dt>Dormants (&gt;60 jours)</dt><dd>${S.dormant}${S.dormant?' · '+dtShort(S.dormant_value)+' DT':''}</dd></dl>
+      <dl class="kv"><dt>En SAV</dt><dd>${S.in_sav}</dd></dl>
     </div>
-    <div class="card"><div class="card-h">Marge globale</div>
-      <dl class="kv"><dt>Marge totale</dt><dd style="color:var(--teal)">${dtn(margin).replace(',000','')} DT</dd></dl>
-      <dl class="kv"><dt>Marge moyenne / vente</dt><dd>${sold.length?dtn(margin/sold.length).replace(',000',''):0} DT</dd></dl>
-      <dl class="kv"><dt>Taux de marge</dt><dd>${ca?Math.round(margin/ca*100):0} %</dd></dl>
-    </div>`;
-  } catch(e){ $('repBody').innerHTML=`<div class="empty">${e.message}</div>`; }
+    ${r.by_pdv.length > 1 ? group('Par point de vente', r.by_pdv) : ''}
+    ${group('Par vendeur', r.by_user)}
+    ${group('Modèles les plus vendus', r.by_model)}
+    ${T.count ? '' : '<div class="empty">Aucune vente sur cette période.</div>'}`;
+  } catch(e){ if(TOKEN){ $('repSub').textContent = ''; $('repBody').innerHTML = `<div class="empty">${esc(e.message)}</div>`; } }
 }
 
 /* ========================================================
    RÉGLAGES
    ======================================================== */
 async function renderMore(){
-  if(!ME){$('shopBody').innerHTML='';$('permBody').innerHTML='';return;}
-  const t=ME.tenant||{};
-  const pdvList=ME.pdvs||[];
-  $('shopBody').innerHTML=`
+  if(!ME){ $('shopBody').innerHTML = ''; $('permBody').innerHTML = ''; return; }
+  const t = ME.tenant || {}, pdvs = ME.pdvs || [], u = ME.usage;
+  const planTxt = t.status === 'essai' ? `Essai${u?.trial_days_left!=null?' · '+u.trial_days_left+' j restants':''}` : (t.plan === 'annuel' ? 'Annuel' : t.plan === 'standard' ? 'Mensuel' : esc(t.plan||'—'));
+  $('shopBody').innerHTML = `
   <div class="card" style="margin-top:4px"><div class="card-h">Ma boutique</div>
     <div style="padding:13px 14px;display:flex;align-items:center;gap:12px">
-      ${mark(t.color||'#0F5E5C',initials(t.name||'?'),46,18)}
-      <div style="flex:1"><b style="font-size:17px;letter-spacing:-.02em">${t.name||'—'}</b>
-      <div style="font-size:13px;color:var(--ink-2)">${pdvList.length} point(s) de vente</div></div>
-      <span class="pill ${(TST[t.status]||{c:'p-vendu'}).c}">${(TST[t.status]||{l:t.status||'?'}).l}</span>
+      ${mark(t.color||'#0F5E5C', initials(t.name||'?'), 46, 18)}
+      <div style="flex:1;min-width:0"><b style="font-size:17px;letter-spacing:-.02em">${esc(t.name||'—')}</b>
+      <div style="font-size:13px;color:var(--ink-2)">${esc(t.city||'')}${t.city?' · ':''}${pdvs.length} point(s) de vente</div></div>
+      <span class="pill ${(TST[t.status]||{c:'p-vendu'}).c}">${(TST[t.status]||{l:esc(t.status||'?')}).l}</span>
     </div>
-    <dl class="kv"><dt>Formule</dt><dd>${t.plan||'Essai'}</dd></dl>
-    <dl class="kv"><dt>Mon rôle</dt><dd>${R().name}</dd></dl>
+    <dl class="kv"><dt>Formule</dt><dd>${planTxt}</dd></dl>
+    ${t.paid_until?`<dl class="kv"><dt>Payé jusqu'au</dt><dd>${fmtDate(t.paid_until)}</dd></dl>`:''}
+    ${u?`<dl class="kv"><dt>Appareils</dt><dd>${u.devices}${t.status==='essai'?' / '+u.device_limit:''}</dd></dl>`:''}
+  </div>
+  <div class="card"><div class="card-h">Mon compte</div>
+    <dl class="kv"><dt>Nom</dt><dd>${esc(ME.name||'—')}</dd></dl>
+    <dl class="kv"><dt>Téléphone</dt><dd>${esc(phoneFmt(ME.phone))}</dd></dl>
+    <dl class="kv"><dt>Rôle</dt><dd>${esc(R().name)}</dd></dl>
   </div>
   <div class="btn-row" style="margin-bottom:0">
     ${canDo('gerant')?`<button class="btn btn-s" onclick="go('team')">Équipe</button>`:''}
-    <button class="btn btn-s" onclick="logout()">Déconnexion</button>
-  </div>`;
+    <button class="btn btn-s" onclick="openSheet('mypin')">Changer mon code</button>
+  </div>
+  ${canDo('proprio')?`<div class="btn-row" style="margin:10px 14px 0"><button class="btn btn-s" onclick="openSheet('brand')">Marque</button><button class="btn btn-s" onclick="openSheet('newpdv')">Ajouter un point de vente</button></div>`:''}
+  <div class="btn-row" style="margin-bottom:0"><button class="btn btn-s" onclick="logout()">Déconnexion</button></div>`;
 
-  const P=[
+  const P = [
     ["Voir le stock et les prix de vente",1,1,1,1],
     ["Vendre et encaisser",1,1,1,1],
-    ["Vérifier une garantie",1,1,1,1],
+    ["Réserver un appareil",1,1,1,1],
+    ["Vérifier une garantie, ouvrir un SAV",1,1,1,1],
     ["Saisir une reprise",1,1,1,1],
     ["Valider une entrée en stock",0,1,1,1],
+    ["Transférer entre points de vente",0,1,1,1],
     ["Voir les prix d'achat",0,1,1,1],
     ["Voir les marges et le CA",0,0,1,1],
+    ["Accorder une remise au-delà de 200 DT",0,0,1,1],
     ["Inviter et désactiver un utilisateur",0,0,1,1],
-    ["Changer la marque / abonnement",0,0,0,1],
+    ["Changer la marque, ajouter un point de vente",0,0,0,1],
   ];
-  $('permBody').innerHTML=`<div class="perm" style="background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);margin:0 14px 12px;overflow:hidden">
-    <div class="perm-h" style="padding:11px 14px;background:#F4F7F9;border-bottom:1px solid var(--line);font-weight:600;font-size:14px;display:flex;justify-content:space-between;align-items:center">Droits par rôle<span style="font-size:12px;font-weight:500;color:var(--ink-3)">V · RS · G · P</span></div>
-    ${P.map(x=>`<div class="perm-r" style="display:flex;padding:8px 14px;font-size:13.5px;border-bottom:1px solid #F0F3F5;gap:10px;align-items:center"><span style="flex:1">${x[0]}</span>
-      ${[1,2,3,4].map(i=>`<b style="width:24px;text-align:center;${x[i]?'color:var(--teal);font-weight:700':'color:var(--ink-3)'}">${x[i]?'✓':'·'}</b>`).join('')}</div>`).join('')}
+  $('permBody').innerHTML = `<div style="background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);margin:0 14px 12px;overflow:hidden">
+    <div style="padding:11px 14px;background:#F4F7F9;border-bottom:1px solid var(--line);font-weight:600;font-size:14px;display:flex;justify-content:space-between;align-items:center">Droits par rôle<span style="font-size:12px;font-weight:500;color:var(--ink-3)">V · RS · G · P</span></div>
+    ${P.map(x => `<div style="display:flex;padding:8px 14px;font-size:13.5px;border-bottom:1px solid #F0F3F5;gap:10px;align-items:center"><span style="flex:1">${x[0]}</span>
+      ${[1,2,3,4].map(i => `<b style="width:24px;text-align:center;${x[i]?'color:var(--teal);font-weight:700':'color:var(--ink-3)'}">${x[i]?'✓':'·'}</b>`).join('')}</div>`).join('')}
   </div>
   <p class="note" style="margin-bottom:14px">V vendeur · RS responsable stock · G gérant · P propriétaire.</p>`;
+  $('verLine').textContent = 'Stock Occasion · application v' + APP_VERSION;
+  api.get('/api/health').then(h => { if($('verLine')) $('verLine').textContent = `Stock Occasion · application v${APP_VERSION} · serveur v${h.version}`; }).catch(() => {});
 }
 
 /* ========================================================
    ÉQUIPE
    ======================================================== */
+let teamList = [];
+function canManage(u){
+  if(u.role === 'proprio' || u.id === ME?.id) return false;
+  if(u.role === 'gerant' && ME?.role !== 'proprio') return false;
+  return canDo('gerant');
+}
 async function renderTeam(){
-  $('teamBody').innerHTML='<div class="empty"><span class="spin dark"></span></div>';
+  $('teamBody').innerHTML = '<div class="empty"><span class="spin dark"></span></div>';
   try {
-    const res = await api.get('/api/users');
-    const team = res.users||res;
-    $('teamBody').innerHTML=`<div class="pad"><h1>Équipe</h1><p class="sub">${team.length} personnes.</p></div>
-    <div class="list">${team.map(u=>`<div class="urow">
-      <div class="av">${initials(u.name||u.phone)}</div>
-      <div class="ub"><b>${u.name||u.phone}</b><span>${ROLES[u.role]?.name||u.role} · ${u.pdv_name||'Tous les PDV'}</span></div>
-      <div style="text-align:right">
-        <span class="pill ${u.status==='actif'?'p-stock':'p-attente'}">${u.status==='actif'?'Actif':'Inactif'}</span>
-        ${canDo('gerant')&&u.role!=='proprio'&&u.id!==ME?.id?`<div style="margin-top:4px"><button class="chip" onclick="disableUser(${u.id})">Désactiver</button></div>`:''}
+    teamList = await api.get('/api/users');
+    $('teamBody').innerHTML = `<div class="pad"><h1>Équipe</h1><p class="sub">${teamList.filter(u => u.status==='actif').length} personne(s) active(s).</p></div>
+    <div class="list">${teamList.map(u => `<div class="urow" style="cursor:default">
+      <div class="av">${esc(initials(u.name||u.phone))}</div>
+      <div class="ub"><b>${esc(u.name||u.phone)}</b><span>${esc(ROLES[u.role]?.name||u.role)} · ${esc(u.pdv_name||'Tous les PDV')}<br>${esc(phoneFmt(u.phone))}${u.last_seen_at?' · vu '+fmtDate(u.last_seen_at):''}</span></div>
+      <div style="text-align:right;display:flex;flex-direction:column;gap:5px;align-items:flex-end">
+        <span class="pill ${u.status==='actif'?'p-stock':'p-attente'}">${u.status==='actif'?'Actif':'Désactivé'}</span>
+        ${canManage(u) ? `<div style="display:flex;gap:5px">
+          ${u.status==='actif' ? `<button class="chip" onclick="resetPin(${u.id})">Code</button><button class="chip" onclick="toggleUser(${u.id},false)">Désactiver</button>`
+                               : `<button class="chip" onclick="toggleUser(${u.id},true)">Réactiver</button>`}</div>` : ''}
       </div></div>`).join('')}</div>
     <div class="btn-row"><button class="btn btn-p" onclick="openSheet('invite')">Inviter quelqu'un</button></div>`;
-  } catch(e){ $('teamBody').innerHTML=`<div class="empty">${e.message}</div>`; }
+  } catch(e){ if(TOKEN) $('teamBody').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 
-async function disableUser(id){
-  if(!confirm('Désactiver cet utilisateur ?')) return;
-  try {
-    await api.post('/api/users/'+id+'/disable');
-    toast('Utilisateur désactivé');
+async function toggleUser(id, enable){
+  const u = teamList.find(x => x.id === id);
+  if(!enable && !confirm(`Désactiver ${u?.name || 'cet utilisateur'} ? Son historique de ventes est conservé.`)) return;
+  try { await api.post(`/api/users/${id}/${enable ? 'enable' : 'disable'}`); toast(enable ? 'Utilisateur réactivé' : 'Utilisateur désactivé'); renderTeam(); }
+  catch(e){ toast(e.message, true); }
+}
+async function resetPin(id){
+  const u = teamList.find(x => x.id === id);
+  if(!confirm(`Générer un nouveau code pour ${u?.name || 'cet utilisateur'} ? L'ancien code ne marchera plus.`)) return;
+  try { const r = await api.post(`/api/users/${id}/reset-pin`); openSheet('pinshow', { name: u?.name, phone: u?.phone, pin: r.pin_provisoire, again: true }); }
+  catch(e){ toast(e.message, true); }
+}
+
+SHEETS.invite = () => `<h3>Inviter un collaborateur</h3>
+  <div class="field"><label>Nom</label><input id="invName" placeholder="Hichem Saadi"></div>
+  <div class="field"><label>Numéro de téléphone</label><input id="invPhone" inputmode="tel" placeholder="20 000 000"></div>
+  <div class="field"><label>Rôle</label><select id="invRole"><option value="vendeur">Vendeur</option><option value="stock">Responsable stock</option>${ME?.role==='proprio'?'<option value="gerant">Gérant</option>':''}</select></div>
+  ${(ME?.pdvs||[]).length > 1 ? `<div class="field"><label>Point de vente</label><select id="invPdv">${ME.pdvs.map(p => `<option value="${p.id}" ${String(p.id)===String(pdvId)?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>` : ''}
+  <div class="btn-row"><button class="btn btn-s" onclick="closeSheet()">Annuler</button><button class="btn btn-p" id="btnInv" onclick="sendInvite()">Créer le compte</button></div>`;
+async function sendInvite(){
+  const name = ($('invName')||{}).value || '', phone = digits(($('invPhone')||{}).value);
+  if(!name.trim()){ toast('Nom requis', true); return; }
+  if(phone.length !== 8){ toast('Le numéro doit faire 8 chiffres', true); return; }
+  await act('btnInv', async () => {
+    const r = await api.post('/api/users', { name, phone, role: ($('invRole')||{}).value || 'vendeur', pdv_id: ($('invPdv')||{}).value || undefined });
+    openSheet('pinshow', { name, phone, pin: r.pin_provisoire });
     renderTeam();
-  } catch(e){ toast(e.message,true); }
+  });
+}
+SHEETS.pinshow = a => `<h3>${a.again ? 'Nouveau code' : 'Compte créé'} — ${esc(a.name||'')}</h3>
+  <p class="note" style="margin:0 0 4px">Transmets ce code à la personne (SMS, WhatsApp, de vive voix). Il ne sera plus affiché : tu pourras en générer un autre depuis « Code ».</p>
+  <div class="pinbig">${esc(a.pin)}</div>
+  <p class="note" style="text-align:center;margin:0 0 10px">Identifiant : <b>${esc(phoneFmt(a.phone))}</b></p>
+  <div class="btn-row"><button class="btn btn-s" onclick="sharePin()">Partager</button><button class="btn btn-p" onclick="closeSheet()">Fermer</button></div>`;
+let lastPinMsg = '';
+async function sharePin(){
+  const t = ME?.tenant?.name || 'Stock Occasion';
+  const msg = `${t} — ton accès : numéro ${lastPinArg.phone}, code ${lastPinArg.pin}. Tu pourras le changer dans Réglages.`;
+  try { if(navigator.share){ await navigator.share({ text: msg }); return; } } catch(e){ if(e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(msg); toast('Message copié'); } catch(e){ window.prompt('Copie le message :', msg); }
+}
+let lastPinArg = {};
+
+/* ---------- mon code, marque, nouveau point de vente ---------- */
+SHEETS.mypin = () => `<h3>Changer mon code</h3>
+  <div class="field"><label>Code actuel</label><input id="mpOld" type="password" inputmode="numeric" maxlength="4"></div>
+  <div class="field"><label>Nouveau code (4 chiffres)</label><input id="mpNew" type="password" inputmode="numeric" maxlength="4"></div>
+  <div class="field"><label>Confirmer le nouveau code</label><input id="mpNew2" type="password" inputmode="numeric" maxlength="4"></div>
+  <div class="btn-row"><button class="btn btn-s" onclick="closeSheet()">Annuler</button><button class="btn btn-p" id="btnMp" onclick="doMyPin()">Enregistrer</button></div>`;
+async function doMyPin(){
+  const o = ($('mpOld')||{}).value||'', n = ($('mpNew')||{}).value||'', n2 = ($('mpNew2')||{}).value||'';
+  if(!/^\d{4}$/.test(n)){ toast('Le nouveau code doit faire 4 chiffres', true); return; }
+  if(n !== n2){ toast('Les deux codes ne sont pas identiques', true); return; }
+  await act('btnMp', async () => { await api.post('/api/me/pin', { old_pin: o, new_pin: n }); closeSheet(); toast('Code modifié'); });
+}
+
+let brandColor = '#0F5E5C';
+SHEETS.brand = () => { const t = ME.tenant; brandColor = t.color || '#0F5E5C'; return `<h3>Marque de la boutique</h3>
+  <div class="field"><label>Nom</label><input id="brName" value="${esc(t.name)}"></div>
+  <div class="field"><label>Ville</label><input id="brCity" value="${esc(t.city||'')}"></div>
+  <div class="field"><label>Téléphone de la boutique</label><input id="brPhone" inputmode="tel" value="${esc(t.phone||'')}"></div>
+  <div class="field"><label>Couleur</label><div class="swatches" id="brSw">${COLORS.map(c => `<div class="sw ${brandColor.toLowerCase()===c.toLowerCase()?'on':''}" style="background:${c}" data-c="${c}" onclick="pickBrand('${c}')"></div>`).join('')}</div></div>
+  <div class="btn-row"><button class="btn btn-s" onclick="closeSheet()">Annuler</button><button class="btn btn-p" id="btnBr" onclick="doBrand()">Enregistrer</button></div>`; };
+function pickBrand(c){ brandColor = c; document.querySelectorAll('#brSw .sw').forEach(e => e.classList.toggle('on', e.dataset.c === c)); }
+async function doBrand(){
+  const name = ($('brName')||{}).value || '';
+  if(!name.trim()){ toast('Le nom ne peut pas être vide', true); return; }
+  await act('btnBr', async () => {
+    const t = await api.patch('/api/tenant', { name, city: ($('brCity')||{}).value, phone: ($('brPhone')||{}).value, color: brandColor });
+    ME.tenant = t; applyBrand(t.color); closeSheet(); renderHeader(); renderMore(); toast('Marque mise à jour');
+  });
+}
+
+SHEETS.newpdv = () => `<h3>Ajouter un point de vente</h3>
+  <p class="note" style="margin:0 0 10px">Chaque point de vente supplémentaire ajoute 49 DT / mois à l'abonnement.</p>
+  <div class="field"><label>Nom</label><input id="npName" placeholder="Ennasser"></div>
+  <div class="btn-row"><button class="btn btn-s" onclick="closeSheet()">Annuler</button><button class="btn btn-p" id="btnNp" onclick="doNewPdv()">Ajouter</button></div>`;
+async function doNewPdv(){
+  const name = ($('npName')||{}).value || '';
+  if(!name.trim()){ toast('Nom requis', true); return; }
+  await act('btnNp', async () => { await api.post('/api/pdv', { name }); await loadMe(); closeSheet(); renderHeader(); renderMore(); toast('Point de vente ajouté'); });
 }
 
 /* ========================================================
    CONSOLE ÉDITEUR
    ======================================================== */
+let adList = [];
+const AD_FILTERS = [['all','Toutes'],['attente_paiement','Paiement attendu'],['essai','Essai'],['actif','Actives'],['suspendu','Suspendues']];
+
 async function renderAdmin(){
-  $('adminBody').innerHTML='<div class="pad"><h1>Boutiques</h1></div><div class="empty"><span class="spin dark"></span></div>';
+  $('adminBody').innerHTML = '<div class="empty"><span class="spin dark"></span></div>';
   try {
-    const res = await api.get('/api/admin/tenants');
-    const tenants = res.tenants||res;
-    const F=[['all','Toutes'],['attente','En attente'],['attente_paiement','Paiement'],['essai','Essai'],['actif','Actives'],['suspendu','Suspendues']];
-    const L = adFilter==='all' ? tenants : tenants.filter(t=>t.status===adFilter);
-    const totalDev = tenants.reduce((s,t)=>s+(t.device_count||0),0);
-    const att = tenants.filter(t=>t.status==='attente'||t.status==='attente_paiement').length;
-    $('adminBody').innerHTML=`<div class="pad"><h1>Boutiques</h1><p class="sub">Toutes les boutiques.</p></div>
-    <div class="stats">
-      <div class="stat"><span class="v">${tenants.length}</span><span class="l">Boutiques</span></div>
-      <div class="stat"><span class="v">${totalDev}</span><span class="l">Appareils</span></div>
-      <div class="stat"><span class="v">${tenants.filter(t=>t.status==='actif').length}</span><span class="l">Actives</span></div>
-    </div>
-    ${att?`<div class="alert warn" style="margin-top:12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg><div><b>${att} inscription(s) en attente de validation</b></div></div>`:''}
-    <div class="filters">${F.map(f=>`<button class="f ${adFilter===f[0]?'on':''}" onclick="adFilter='${f[0]}';renderAdmin()">${f[1]}</button>`).join('')}</div>
-    <div class="list">${L.length?L.map(t=>`<div class="srow" onclick="openShop(${t.id})">
-      ${mark(t.color||'#888',initials(t.name),42,15)}
-      <div class="sb"><b>${t.name}</b><span>${t.city||'—'} · ${t.pdv_count||0} PDV · ${t.user_count||0} util. · ${t.device_count||0} appareils</span></div>
-      <span class="pill ${(TST[t.status]||{c:'p-vendu'}).c}">${(TST[t.status]||{l:t.status}).l}</span></div>`).join(''):'<div class="empty">Aucune boutique.</div>'}</div>`;
-  } catch(e){ $('adminBody').innerHTML=`<div class="pad"><h1>Boutiques</h1></div><div class="empty">${e.message}</div>`; }
+    adList = await api.get('/api/admin/tenants');
+    drawAdmin();
+  } catch(e){ if(TOKEN) $('adminBody').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function drawAdmin(){
+  const n = s => adList.filter(t => t.status === s).length;
+  const mrr = adList.filter(t => t.status === 'actif').reduce((a,t) => a + (t.monthly_due||0), 0);
+  const rows = adList.filter(t => adFilter === 'all' || t.status === adFilter);
+  $('adminBody').innerHTML = `<div class="pad"><h1>Boutiques</h1><p class="sub">${adList.length} boutique(s) cliente(s).</p></div>
+  <div class="stats">
+    <div class="stat"><span class="v">${n('attente_paiement')}</span><span class="l">À valider</span></div>
+    <div class="stat"><span class="v">${n('actif')}</span><span class="l">Actives</span></div>
+    <div class="stat"><span class="v">${dtShort(mrr)}</span><span class="l">DT / mois</span></div>
+  </div>
+  <div class="filters">${AD_FILTERS.map(([k,l]) => `<button class="f ${adFilter===k?'on':''}" onclick="adFilter='${k}';drawAdmin()">${l}</button>`).join('')}</div>
+  <div class="list">${rows.length ? rows.map(t => `<div class="urow" onclick="openShop(${t.id})">
+      ${mark(t.color||'#0F5E5C', initials(t.name), 40, 15)}
+      <div class="ub"><b>${esc(t.name)}</b><span>${esc(t.city||'—')} · ${t.pdv_count} PDV · ${t.device_count} appareil(s)<br>${esc(t.owner_name||'')} ${t.owner_phone?esc(phoneFmt(t.owner_phone)):''}</span></div>
+      <span class="pill ${(TST[t.status]||{c:''}).c}">${(TST[t.status]||{l:esc(t.status)}).l}</span></div>`).join('')
+      : '<div class="empty">Aucune boutique dans ce filtre.</div>'}</div>
+  <div class="btn-row"><button class="btn btn-s" onclick="runBilling()">Lancer la facturation</button><button class="btn btn-s" onclick="downloadBackup()">Sauvegarde</button></div>
+  <p class="note">La sauvegarde contient toute la base : garde-la en lieu sûr.</p>`;
+}
+async function runBilling(){
+  try { const r = await api.post('/api/admin/run-billing'); toast(`${r.essais_expires} essai(s) expiré(s), ${r.abonnements_echus} abonnement(s) échu(s)`); renderAdmin(); }
+  catch(e){ toast(e.message, true); }
+}
+async function downloadBackup(){
+  try {
+    const r = await fetch('/api/admin/backup', { headers: { Authorization: 'Bearer ' + TOKEN } });
+    if(!r.ok) throw new Error('Sauvegarde impossible (' + r.status + ')');
+    const b = await r.blob(), a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = 'stockocc-' + new Date().toISOString().slice(0,10) + '.db';
+    document.body.appendChild(a); a.click(); a.remove(); toast('Sauvegarde téléchargée');
+  } catch(e){ toast(e.message, true); }
 }
 
 async function openShop(id){
-  shopId=id;
-  $('shopDetail').innerHTML='<div class="empty"><span class="spin dark"></span></div>';
-  MODE='admin'; cur='shop';
-  document.querySelectorAll('.screen').forEach(e=>e.classList.remove('on'));
-  $('s-shop').classList.add('on');$('main').scrollTop=0;$('fab').style.display='none';
-  renderHeader();renderNav();
+  shopId = id; go('shop');
+  $('shopDetail').innerHTML = '<div class="empty"><span class="spin dark"></span></div>';
   try {
-    const res = await api.get('/api/admin/tenants/'+id);
-    const t = res.tenant||res;
-    $('shopDetail').innerHTML=`<div class="dhead">
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
-        ${mark(t.color||'#888',initials(t.name),46,17)}
-        <div><h1 style="margin:0">${t.name}</h1><div style="font-size:13px;color:var(--ink-2)">${t.city||'—'} · inscrit le ${fmtDate(t.created_at)}</div></div></div>
-      <span class="pill ${(TST[t.status]||{c:'p-vendu'}).c}">${(TST[t.status]||{l:t.status}).l}</span>
-      ${t.plan?`<span class="pill p-vendu">${t.plan}</span>`:''}
-    </div>
-    <div class="card"><div class="card-h">Usage</div>
-      <dl class="kv"><dt>Points de vente</dt><dd>${(t.pdvs||[]).map(p=>p.name||p).join(', ')||'—'}</dd></dl>
-      <dl class="kv"><dt>Utilisateurs</dt><dd>${t.user_count||0}</dd></dl>
-      <dl class="kv"><dt>Appareils</dt><dd>${t.device_count||0}</dd></dl>
-      <dl class="kv"><dt>Téléphone</dt><dd>${t.phone||'—'}</dd></dl>
-    </div>
-    ${t.status==='attente'||t.status==='attente_paiement'
-      ?`<div class="btn-row"><button class="btn btn-s" onclick="suspendShop(${id})">Refuser</button><button class="btn btn-p" onclick="openSheet('pay')">Encaisser et activer</button></div>`
-      :t.status==='suspendu'
-      ?`<div class="btn-row"><button class="btn btn-s" onclick="suspendShop(${id})">Relancer</button><button class="btn btn-p" onclick="openSheet('pay')">Encaisser et réactiver</button></div>`
-      :`<div class="btn-row"><button class="btn btn-s" onclick="suspendShop(${id})">Suspendre</button><button class="btn btn-p" onclick="openSheet('pay')">Enregistrer un paiement</button></div>`}`;
-  } catch(e){ $('shopDetail').innerHTML=`<div class="empty">${e.message}</div>`; }
+    shopData = await api.get('/api/admin/tenants/' + id);
+    const d = shopData, t = d.tenant, owner = d.users.find(u => u.role === 'proprio');
+    $('shopDetail').innerHTML = `<div class="pad" style="display:flex;gap:12px;align-items:center">${mark(t.color||'#0F5E5C', initials(t.name), 46, 18)}
+      <div><h1 style="margin:0">${esc(t.name)}</h1><p class="sub" style="margin:2px 0 0">${esc(t.city||'')}</p></div></div>
+    <div class="card"><div class="card-h">Abonnement<span class="pill ${(TST[t.status]||{c:''}).c}">${(TST[t.status]||{l:esc(t.status)}).l}</span></div>
+      <dl class="kv"><dt>Propriétaire</dt><dd>${esc(owner?.name||'—')} ${owner?esc(phoneFmt(owner.phone)):''}</dd></dl>
+      <dl class="kv"><dt>Points de vente</dt><dd>${d.pdvs.length} (${d.pdvs.map(p => esc(p.name)).join(', ')})</dd></dl>
+      <dl class="kv"><dt>Mensualité</dt><dd>${dt(d.monthly_due)}</dd></dl>
+      <dl class="kv"><dt>Payé jusqu'au</dt><dd>${t.paid_until ? fmtDate(t.paid_until) : '—'}</dd></dl>
+      ${t.status==='essai' && t.trial_ends_at ? `<dl class="kv"><dt>Fin d'essai</dt><dd>${fmtDate(t.trial_ends_at)}</dd></dl>`:''}
+      <dl class="kv"><dt>Appareils</dt><dd>${d.device_count}</dd></dl>
+      <dl class="kv"><dt>Utilisateurs</dt><dd>${d.users.length}</dd></dl></div>
+    <div class="btn-row"><button class="btn btn-p" onclick="payMonths=1;payMethod='virement';openSheet('pay')">Enregistrer un paiement</button></div>
+    <div class="btn-row" style="margin-top:0">${['suspendu','ferme'].includes(t.status)
+      ? `<button class="btn btn-s" id="btnReact" onclick="adShopAct('reactivate')">Réactiver</button>`
+      : `<button class="btn btn-danger" id="btnSusp" onclick="adShopAct('suspend')">Suspendre</button>`}</div>
+    <div class="pad"><h2>Paiements</h2></div>
+    <div class="list">${d.payments.length ? d.payments.map(p => `<div class="urow" style="cursor:default"><div class="ub"><b>${dt(p.amount)}</b>
+      <span>${esc(PAYM[p.method]||p.method)} · ${p.months} mois · ${fmtDate(p.created_at)}<br>couvre jusqu'au ${fmtDate(p.covers_until)}</span></div></div>`).join('') : '<div class="empty">Aucun paiement enregistré.</div>'}</div>`;
+  } catch(e){ if(TOKEN) $('shopDetail').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
-
-async function suspendShop(id){
-  try { await api.post('/api/admin/tenants/'+id+'/suspend'); toast('Boutique suspendue'); openShop(id); }
-  catch(e){ toast(e.message,true); }
+async function adShopAct(kind){
+  if(kind === 'suspend' && !confirm('Suspendre cette boutique ? Ses utilisateurs ne pourront plus se servir de l\'application.')) return;
+  await act(kind === 'suspend' ? 'btnSusp' : 'btnReact', async () => {
+    await api.post(`/api/admin/tenants/${shopId}/${kind}`);
+    toast(kind === 'suspend' ? 'Boutique suspendue' : 'Boutique réactivée'); openShop(shopId);
+  });
 }
-
-function openPaySheet(){
-  return `<h3>Enregistrer un paiement</h3>
-  <div class="field"><label>Durée</label>
-    <div class="seg">${[1,3,12].map(m=>`<button class="${payMonths===m?'on':''}" onclick="payMonths=${m};refreshPay()">${m} mois</button>`).join('')}</div>
-    ${payMonths===12?'<p class="hint">Remise annuelle 15 % appliquée.</p>':''}</div>
-  <div class="field"><label>Référence paiement</label><input id="payRef" placeholder="VIR-2026-0912"></div>
-  <div class="btn-row"><button class="btn btn-s" onclick="closeSheet()">Annuler</button>
-    <button class="btn btn-p" onclick="confirmPay()">Valider et activer</button></div>`;
-}
-function refreshPay(){ $('sheet').innerHTML=openPaySheet(); }
-
-async function confirmPay(){
-  const ref=($('payRef')||{}).value||'';
-  try {
-    await api.post('/api/admin/tenants/'+shopId+'/payments',{months:payMonths,reference:ref,payment_method:['virement','d17','especes'][payMode]});
-    closeSheet(); toast('Paiement enregistré — boutique activée'); openShop(shopId);
-  } catch(e){ toast(e.message,true); }
+const PAY_PRICE = m => { const n = shopData.pdvs.length || 1; return +(shopData.price_per_pdv * n * m * (m === 12 ? 0.85 : 1)).toFixed(3); };
+SHEETS.pay = () => `<h3>Enregistrer un paiement</h3>
+  <div class="field"><label>Durée</label><div class="seg">${[[1,'1 mois'],[3,'3 mois'],[12,'12 mois (−15 %)']].map(([m,l]) => `<button class="${payMonths===m?'on':''}" onclick="payMonths=${m};reopenPay()">${l}</button>`).join('')}</div></div>
+  <div class="field"><label>Mode de règlement</label><div class="seg">${[['virement','Virement'],['d17','D17'],['especes','Espèces'],['cheque','Chèque']].map(([k,l]) => `<button class="${payMethod===k?'on':''}" onclick="payMethod='${k}';reopenPay()">${l}</button>`).join('')}</div></div>
+  <div class="field"><label>Montant encaissé (DT)</label><input id="payAmt" inputmode="decimal" value="${PAY_PRICE(payMonths)}"></div>
+  <div class="field"><label>Référence (facultatif)</label><input id="payRef" placeholder="N° de virement"></div>
+  <div class="btn-row"><button class="btn btn-s" onclick="closeSheet()">Annuler</button><button class="btn btn-p" id="btnPay" onclick="doPay()">Valider</button></div>`;
+function reopenPay(){ const a = ($('payAmt')||{}).value, r = ($('payRef')||{}).value; openSheet('pay'); if($('payRef')) $('payRef').value = r || ''; }
+async function doPay(){
+  const amount = toNum(($('payAmt')||{}).value);
+  if(isNaN(amount) || amount < 0){ toast('Montant invalide', true); return; }
+  await act('btnPay', async () => {
+    await api.post(`/api/admin/tenants/${shopId}/payments`, { months: payMonths, method: payMethod, amount, reference: ($('payRef')||{}).value });
+    closeSheet(); toast('Paiement enregistré — boutique active'); openShop(shopId);
+  });
 }
 
 /* ========================================================
-   ONBOARDING
+   INSCRIPTION (3 étapes)
    ======================================================== */
 function renderOnboard(){
-  [1,2,3].forEach(i=>$('ob'+i).classList.toggle('on',i<=obStep));
-  let h='';
-  if(obStep===1){
-    const OBCOL=[["#0F5E5C","#E2F0EE"],["#2B4B8C","#E5EAF6"],["#8C3A2B","#F7E7E3"],["#1F6B3A","#E3F1E8"],["#8C6A1B","#F8EFDC"],["#5B3A8C","#ECE6F6"]];
-    h=`<div class="pad"><h1>Crée ta boutique</h1><p class="sub">Étape 1 sur 3</p></div>
-    <div class="field"><label>Nom</label><input id="obNameI" value="${obName}" placeholder="Phone House" oninput="obName=this.value"></div>
-    <div class="field"><label>Ville</label><input id="obCityI" value="${obCity}" placeholder="Sousse" oninput="obCity=this.value"></div>
-    <div class="field"><label>Téléphone de la boutique</label><input id="obPhoneI" inputmode="tel" value="${obPhone}" placeholder="73 000 000" oninput="obPhone=this.value"></div>
-    <div class="field"><label>Couleur</label>
-      <div style="display:flex;gap:9px;flex-wrap:wrap">${OBCOL.map((c,i)=>`<div style="width:42px;height:42px;border-radius:11px;cursor:pointer;border:3px solid ${obCol===i?'#131C26':'transparent'};background:${c[0]}" onclick="obCol=${i};renderOnboard()"></div>`).join('')}</div></div>
-    <div class="btn-row"><button class="btn btn-p" onclick="obCity=($('obCityI')||{}).value||obCity;obPhone=($('obPhoneI')||{}).value||obPhone;if(!obName){toast('Nom requis',true);}else{obStep=2;renderOnboard();}">Continuer</button></div>`;
-  }
-  if(obStep===2){
-    h=`<div class="pad"><h1>Points de vente</h1><p class="sub">Étape 2 sur 3</p></div>
-    <div class="list">${obPdvs.map((x,i)=>`<div class="urow"><div class="av">${i+1}</div><div class="ub"><b>${x}</b></div>
+  [1,2,3].forEach(i => $('ob'+i).classList.toggle('on', i <= obStep));
+  let h = '';
+  if(obStep === 1){
+    h = `<div class="pad"><h1>Ta boutique</h1><p class="sub">Étape 1 sur 3 — 14 jours d'essai gratuit.</p></div>
+    <div class="field"><label>Nom de la boutique</label><input id="obNameI" value="${esc(obName)}" placeholder="PStore+" oninput="obName=this.value"></div>
+    <div class="field"><label>Ville</label><input id="obCityI" value="${esc(obCity)}" placeholder="Tunis" oninput="obCity=this.value"></div>
+    <div class="field"><label>Téléphone de la boutique (facultatif)</label><input id="obPhoneI" inputmode="tel" value="${esc(obPhone)}" placeholder="71 000 000" oninput="obPhone=this.value"></div>
+    <div class="field"><label>Couleur</label><div class="swatches">${COLORS.map((c,i) => `<div class="sw ${obCol===i?'on':''}" style="background:${c}" onclick="obCol=${i};applyBrand('${c}');renderOnboard()"></div>`).join('')}</div></div>
+    <div class="btn-row"><button class="btn btn-s" onclick="go('auth')">Retour</button><button class="btn btn-p" onclick="obNext1()">Continuer</button></div>`;
+  } else if(obStep === 2){
+    h = `<div class="pad"><h1>Points de vente</h1><p class="sub">Étape 2 sur 3 — 49 DT par mois et par point de vente.</p></div>
+    <div class="list">${obPdvs.map((p,i) => `<div class="urow" style="cursor:default;padding:8px 14px"><input style="flex:1" value="${esc(p)}" oninput="obPdvs[${i}]=this.value" placeholder="Nom du point de vente">
       ${obPdvs.length>1?`<button class="chip" onclick="obPdvs.splice(${i},1);renderOnboard()">Retirer</button>`:''}</div>`).join('')}</div>
-    <div class="btn-row" style="margin-bottom:0"><button class="btn btn-s" onclick="obPdvs.push('Point de vente '+(obPdvs.length+1));renderOnboard()">+ Ajouter</button></div>
-    <div class="btn-row"><button class="btn btn-s" onclick="obStep=1;renderOnboard()">Retour</button><button class="btn btn-p" onclick="obStep=3;renderOnboard()">Continuer</button></div>`;
+    <div class="btn-row" style="margin-top:8px"><button class="btn btn-s" onclick="obPdvs.push('');renderOnboard()">+ Ajouter un point de vente</button></div>
+    <div class="btn-row" style="margin-top:0"><button class="btn btn-s" onclick="obStep=1;renderOnboard()">Retour</button><button class="btn btn-p" onclick="obNext2()">Continuer</button></div>`;
+  } else {
+    h = `<div class="pad"><h1>Ton accès</h1><p class="sub">Étape 3 sur 3 — tu seras le propriétaire.</p></div>
+    <div class="field"><label>Ton nom</label><input id="obOwnerI" value="${esc(obOwner)}" placeholder="Prénom Nom" oninput="obOwner=this.value"></div>
+    <div class="field"><label>Ton numéro (ton identifiant)</label><input id="obOwnerPhoneI" inputmode="tel" value="${esc(obOwnerPhone)}" placeholder="20 000 000" oninput="obOwnerPhone=this.value"></div>
+    <div class="field"><label>Code à 4 chiffres</label><input id="obPinI" type="password" inputmode="numeric" maxlength="4" value="${esc(obPin)}" oninput="obPin=this.value"></div>
+    <div class="field"><label>Confirme le code</label><input id="obPin2I" type="password" inputmode="numeric" maxlength="4" value="${esc(obPin2)}" oninput="obPin2=this.value"></div>
+    <p class="note">Aucune photo de pièce d'identité n'est demandée. N'enregistre pas de vraies données clients tant que l'autorisation de l'INPDP n'est pas obtenue.</p>
+    <div class="btn-row"><button class="btn btn-s" onclick="obStep=2;renderOnboard()">Retour</button><button class="btn btn-p" id="btnOb" onclick="finishOnboard()">Créer ma boutique</button></div>`;
   }
-  if(obStep===3){
-    h=`<div class="pad"><h1>Compte propriétaire</h1><p class="sub">Étape 3 sur 3 — ton numéro et ton code</p></div>
-    <div class="field"><label>Ton numéro de téléphone</label><input id="obOwnerPhone" inputmode="tel" placeholder="98 000 000"></div>
-    <div class="field"><label>Code à 4 chiffres</label><input id="obOwnerPin" inputmode="numeric" maxlength="4" placeholder="1234" type="password"></div>
-    <div class="alert good" style="margin-top:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg><div><b>14 jours d'essai, sans carte</b>Jusqu'à 30 appareils.</div></div>
-    <div class="btn-row"><button class="btn btn-s" onclick="obStep=2;renderOnboard()">Retour</button><button class="btn btn-p" id="btnFinOb" onclick="finishOnboard()">Créer ma boutique</button></div>`;
-  }
-  $('obBody').innerHTML=h;
+  $('obBody').innerHTML = h;
 }
-
+function obNext1(){
+  if(obName.trim().length < 2){ toast('Indique le nom de la boutique', true); return; }
+  if(obPhone && digits(obPhone).length < 8){ toast('Téléphone de la boutique : 8 chiffres', true); return; }
+  obStep = 2; renderOnboard();
+}
+function obNext2(){
+  const l = obPdvs.map(x => x.trim()).filter(Boolean);
+  if(!l.length){ toast('Indique au moins un point de vente', true); return; }
+  if(new Set(l.map(x => x.toLowerCase())).size !== l.length){ toast('Deux points de vente ont le même nom', true); return; }
+  obPdvs = l; obStep = 3; renderOnboard();
+}
 async function finishOnboard(){
-  const btn=$('btnFinOb'); if(btn) btn.disabled=true;
-  const OBCOL=[["#0F5E5C","#E2F0EE"],["#2B4B8C","#E5EAF6"],["#8C3A2B","#F7E7E3"],["#1F6B3A","#E3F1E8"],["#8C6A1B","#F8EFDC"],["#5B3A8C","#ECE6F6"]];
-  try {
-    const phone=($('obOwnerPhone')||{}).value||'';
-    const pin=($('obOwnerPin')||{}).value||'';
-    if(!phone||!pin){ toast('Numéro et code requis',true); if(btn) btn.disabled=false; return; }
-    const data = await api.post('/api/signup',{
-      shop: obName,
-      city: obCity,
-      phone: obPhone.replace(/\s/g,''),
-      color: OBCOL[obCol][0],
-      soft_color: OBCOL[obCol][1],
-      pdvs: obPdvs,
-      owner_phone: phone.replace(/\s/g,''),
-      pin: pin,
-      owner_name: obName+' Propriétaire',
-    });
-    TOKEN = data.token;
-    localStorage.setItem('so_token', TOKEN);
+  const phone = digits(obOwnerPhone);
+  if(obOwner.trim().length < 2){ toast('Indique ton nom', true); return; }
+  if(phone.length < 8){ toast('Ton numéro doit faire 8 chiffres', true); return; }
+  if(!/^\d{4}$/.test(obPin)){ toast('Le code doit faire 4 chiffres', true); return; }
+  if(obPin !== obPin2){ toast('Les deux codes ne sont pas identiques', true); return; }
+  await act('btnOb', async () => {
+    const r = await api.post('/api/signup', { shop: obName, city: obCity, phone: obPhone, color: COLORS[obCol], pdvs: obPdvs,
+      owner_name: obOwner, owner_phone: phone, pin: obPin });
+    TOKEN = r.token; lsSet('so_token', TOKEN);
     await loadMe();
-    go('home');
-    toast('Boutique créée — bienvenue !');
-  } catch(e){
-    toast(e.message,true);
-    if(btn) btn.disabled=false;
-  }
+    obStep = 1; obName = obCity = obPhone = obOwner = obOwnerPhone = obPin = obPin2 = ''; obPdvs = ['Boutique principale']; obCol = 0;
+    go('home'); toast('Boutique créée — 14 jours d\'essai');
+  });
 }
 
 /* ========================================================
-   SHEETS
+   FEUILLES (bottom sheets)
    ======================================================== */
-function openSheet(k){
-  let h='';
-  if(k==='new'){
-    h=`<h3>Nouvel enregistrement</h3>
-    <button class="opt" onclick="startAcq()"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><div><b>Entrée de stock</b><span>Achat fournisseur ou reprise à un particulier</span></div></button>
-    <button class="opt" onclick="startSale()"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M6 2l1.5 5h13L19 16H8L6 2zM9 21h.01M18 21h.01"/></svg><div><b>Vente</b><span>Encaisser et créer le bon de garantie</span></div></button>
-    <button class="opt" onclick="closeSheet();go('warranty')"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/></svg><div><b>Retour SAV</b><span>Appareil qui revient sous garantie</span></div></button>`;
-  }
-  if(k==='pdv'){
-    const pdvList = ME?.pdvs||[];
-    h=`<h3>Point de vente</h3>${pdvList.map(p=>`<button class="opt ${pdvId===p.id?'on':''}" onclick="pdvId=${p.id};pdvName='${p.name}';closeSheet();renderHeader()"><div><b>${p.name}</b></div></button>`).join('')}`;
-  }
-  if(k==='scan'){
-    h=`<h3>Scanner l'IMEI</h3>
-    <div id="qr-reader" style="width:100%;border-radius:12px;overflow:hidden;background:#111;"></div>
-    <p class="note" style="text-align:center;margin:10px 0 4px">Vise le code-barres IMEI ou le QR code</p>
-    <div class="btn-row" style="margin-top:8px"><button class="btn btn-s" onclick="stopScan()">Annuler</button></div>`;
-  }
-  if(k==='invite'){
-    h=`<h3>Inviter un collaborateur</h3>
-    <div class="field"><label>Numéro</label><input id="invPhone" inputmode="tel" placeholder="20 000 000"></div>
-    <div class="field"><label>Rôle</label><select id="invRole"><option value="vendeur">Vendeur</option><option value="stock">Responsable stock</option><option value="gerant">Gérant</option>${ME?.role==='proprio'?'<option value="proprio">Propriétaire</option>':''}</select></div>
-    <div class="btn-row"><button class="btn btn-s" onclick="closeSheet()">Annuler</button><button class="btn btn-p" onclick="sendInvite()">Envoyer</button></div>`;
-  }
-  if(k==='pay'){ h=openPaySheet(); }
-  $('sheet').innerHTML=h;
-  $('sheetBg').classList.add('on');
-  // Démarrer le vrai scanner après rendu du DOM
-  if(k==='scan'){
-    setTimeout(()=>{
-      if(typeof Html5Qrcode === 'undefined'){ toast('Scanner non disponible — saisie manuelle',true); closeSheet(); return; }
-      qrScanner = new Html5Qrcode('qr-reader');
-      qrScanner.start(
-        {facingMode:'environment'},
-        {fps:10, qrbox:{width:250,height:80}, aspectRatio:1.5},
-        (text)=>{
-          // Succès — extraire les chiffres (IMEI = 15 chiffres)
-          const digits = text.replace(/\D/g,'');
-          if(digits.length>=14){
-            stopScan();
-            // Injecter dans le champ IMEI actif
-            if($('acqImei')){ $('acqImei').value=digits; acqData.imei=digits; }
-            else if($('heroSearch')){ $('heroSearch').value=digits; heroSearchFn(digits); }
-            toast('IMEI lu : '+digits.slice(0,15));
-          }
-        },
-        ()=>{} // erreur de frame ignorée
-      ).catch(err=>{
-        stopScan();
-        toast('Caméra inaccessible — saisie manuelle',true);
-      });
-    },200);
-  }
-}
-
-async function sendInvite(){
-  const phone=($('invPhone')||{}).value||'';
-  const role=($('invRole')||{}).value||'vendeur';
-  if(!phone){ toast('Numéro requis',true); return; }
-  try {
-    await api.post('/api/users',{phone:phone.replace(/\s/g,''),role,pdv_id:pdvId||undefined});
-    closeSheet(); toast('Invitation envoyée — code provisoire généré'); renderTeam();
-  } catch(e){ toast(e.message,true); }
-}
-
 let qrScanner = null;
-
-function stopScan(){
-  if(qrScanner){ qrScanner.stop().catch(()=>{}); qrScanner=null; }
-  closeSheet();
+function openSheet(k, arg){
+  const f = SHEETS[k];
+  if(!f){ console.warn('feuille inconnue', k); return; }
+  if(k === 'pinshow') lastPinArg = arg || {};
+  stopScan();
+  $('sheet').innerHTML = f(arg);
+  $('sheetBg').classList.add('on');
+  if(k === 'scan') startScan();
 }
+function closeSheet(){ stopScan(); $('sheetBg').classList.remove('on'); }
 
-function closeSheet(){
-  if(qrScanner){ qrScanner.stop().catch(()=>{}); qrScanner=null; }
-  $('sheetBg').classList.remove('on');
+SHEETS.new = () => `<h3>Que veux-tu faire ?</h3>
+  <button class="opt" onclick="startAcq()"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><div><b>Entrée en stock</b><span>Nouvel appareil, reprise ou fournisseur</span></div></button>
+  <button class="opt" onclick="startSale()"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg><div><b>Vendre</b><span>Encaisser et remettre le bon de garantie</span></div></button>`;
+SHEETS.pdv = () => `<h3>Point de vente</h3>${(ME.pdvs||[]).map(p => `<button class="opt ${String(p.id)===String(pdvId)?'on':''}" data-id="${p.id}" data-n="${esc(p.name)}" onclick="setPdv(this.dataset.id,this.dataset.n)"><div><b>${esc(p.name)}</b></div></button>`).join('')}`;
+function setPdv(id, name){ pdvId = Number(id); pdvName = name; closeSheet(); renderHeader(); if(cur==='home') renderHome(); if(cur==='stock') renderStock(); }
+SHEETS.role = () => `<h3>${esc(R().name)}</h3><p class="note" style="margin:0 0 12px">${esc(R().desc)}</p>
+  <div class="btn-row"><button class="btn btn-p" onclick="closeSheet()">Fermer</button></div>`;
+
+/* ---------- scan ---------- */
+SHEETS.scan = () => `<h3>Scanner un code</h3><div id="qrbox" style="width:100%;min-height:240px;border-radius:12px;overflow:hidden;background:#000"></div>
+  <p class="note" style="margin:8px 0">Vise le code-barres de l'IMEI (boîte ou *#06#).</p>
+  <div class="field"><label>Ou saisis l'IMEI</label><input id="scanManual" class="mono" inputmode="numeric" placeholder="15 chiffres"></div>
+  <div class="btn-row"><button class="btn btn-s" onclick="closeSheet()">Annuler</button><button class="btn btn-p" onclick="scanDone(($('scanManual')||{}).value)">Valider</button></div>`;
+function startScan(){
+  if(typeof Html5Qrcode === 'undefined'){ $('qrbox').innerHTML = '<div class="empty" style="color:#fff">Scanner indisponible : saisis l\'IMEI.</div>'; return; }
+  try {
+    qrScanner = new Html5Qrcode('qrbox');
+    qrScanner.start({ facingMode:'environment' }, { fps:10, qrbox:{ width:250, height:120 } }, txt => scanDone(txt), () => {})
+      .catch(() => { $('qrbox').innerHTML = '<div class="empty" style="color:#fff">Caméra refusée : saisis l\'IMEI.</div>'; });
+  } catch(e){ $('qrbox').innerHTML = '<div class="empty" style="color:#fff">Scanner indisponible : saisis l\'IMEI.</div>'; }
 }
+function stopScan(){ const s = qrScanner; qrScanner = null; if(s){ try { s.stop().then(() => s.clear()).catch(() => {}); } catch(e){} } }
+function scanDone(txt){
+  const v = digits(txt);
+  if(v.length < 8){ toast('Code non reconnu', true); return; }
+  const t = scanTarget; closeSheet();
+  if(t === 'acq'){ acqData.imei = v.slice(0,15); renderAcq(); }
+  else if(t === 'hero'){ $('heroSearch').value = v; heroSearchFn(v); }
+  else if(t === 'war'){ $('warSearch').value = v; renderWarranty(); }
+  else if(t === 'sale'){ if($('salePick')){ $('salePick').value = v; loadSalePicker(); } }
+}
+const _openSheet = openSheet;
+openSheet = function(k, arg){ if(k === 'scan') scanTarget = arg || ''; return _openSheet(k, arg); };
 
 /* ========================================================
-   INIT
+   DÉMARRAGE
    ======================================================== */
 async function init(){
-  if(TOKEN){
-    await loadMe();
-    if(ME && ME.role){
-      const firstTab = R().tabs[0];
-      go(firstTab);
-      return;
-    }
-    // loadMe a échoué mais le token existe — on tente quand même
-    if(TOKEN){
-      // Forcer un ME minimal pour débloquer la navigation
-      try {
-        const raw = await fetch('/api/me',{headers:{'Authorization':'Bearer '+TOKEN}});
-        if(raw.ok){
-          const data = await raw.json();
-          ME = data.user ? Object.assign({},data.user,{pdvs:data.pdvs||[],tenant:data.tenant||null}) : data;
-          ME.pdvs = ME.pdvs||[];
-          if(ME.role){ go(R().tabs[0]); return; }
-        }
-      } catch(_){}
+  show('boot'); $('hdr').style.display = 'none'; $('nav').style.display = 'none'; $('fab').style.display = 'none';
+  if(!TOKEN){ go('auth'); return; }
+  const msg = $('bootMsg');
+  for(let i = 0; i < 3; i++){
+    try {
+      if(msg) msg.textContent = i ? 'Le serveur se réveille…' : 'Chargement…';
+      await loadMe();
+      go(R().tabs[0]); return;
+    } catch(e){
+      if(!TOKEN) return;                     // session perdue : déjà redirigé
+      if(e.status && e.status !== 0 && e.status < 500) break;
     }
   }
-  go('auth');
+  if(TOKEN && !ME){
+    $('hdr').style.display = 'none';
+    $('bootMsg') && ($('bootMsg').innerHTML = 'Serveur injoignable.<br><button class="btn btn-p" style="margin-top:14px" onclick="init()">Réessayer</button>');
+  }
 }
-
-init();
-</script>
-</body>
-</html>
+window.addEventListener('unhandledrejection', e => { console.warn(e.reason); });
+document.addEventListener('DOMContentLoaded', init);
+</script></body></html>
